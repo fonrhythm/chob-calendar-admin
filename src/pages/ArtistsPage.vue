@@ -574,7 +574,7 @@ onMounted(load);
       <!-- 艺人标签页 -->
       <template v-if="tab === 'artists'">
         <p class="text-gray-500">共 {{ filtered.length }} 位艺人</p>
-        <div class="grid lg:grid-cols-2 gap-3">
+        <div class="artist-directory">
           <article
             v-for="a in visible"
             :key="a.id"
@@ -583,7 +583,7 @@ onMounted(load);
                 ? 'bg-blue-50 border-blue-300'
                 : 'bg-white border-gray-200'
             "
-            class="border rounded-xl p-5 space-y-2"
+            class="artist-directory-row space-y-2"
           >
             <div class="flex gap-3 items-start">
               <input

@@ -23,6 +23,10 @@ const items = computed(() => [
         { path: "/events", label: "活动管理" },
         { path: "/import", label: "批量导入" },
         { path: "/tasks", label: "事项预览" },
+        {path:'/events/diagnostics',label:'数据异常'},
+        {path:'/events/duplicates',label:'相似活动'},
+        {path:'/events/ignored',label:'已忽略'},
+        {path:'/events/trash',label:'回收站'},
       ]
     : []),
   ...(auth.userProfile?.role === "admin"
@@ -48,7 +52,7 @@ watch(
 );
 const groups = computed(() =>
   [
-    { label: "活动", path: "/events", paths: ["/events", "/import", "/tasks"] },
+    { label: "活动", path: "/events", paths: ["/events", "/import", "/tasks", "/events/diagnostics", "/events/duplicates", "/events/ignored", "/events/trash"] },
     { label: "剧集", path: "/drama", paths: ["/drama"] },
     { label: "资料库", path: "/artists", paths: ["/artists"] },
     {

@@ -167,6 +167,7 @@ const search = ref(''),
   page = ref(1),
   taskType = ref(''),
   date = ref(bangkokDate());
+const utility = computed(()=>({EventDiagnostics:'数据异常',EventTrash:'回收站',EventDuplicates:'相似活动',EventIgnored:'已忽略'})[route.name]||'');
 const isTasks = computed(() => route.name === 'Tasks');
 const taskList = ref('pending'), completionBusy = ref(''), currentTime = ref(Date.now());
 let completionTimer;
@@ -318,11 +319,11 @@ onMounted(async () => { await load();await openLinkedEvent(); completionTimer = 
 onUnmounted(() => clearInterval(completionTimer));
 </script>
 <template>
-  <div class="space-y-6">
+  <div class="space-y-6 events-workspace" :class="{'utility-page':utility}">
     <header class="flex flex-wrap gap-4 items-center justify-between">
       <div>
         <h1 class="text-2xl font-bold">
-          {{ route.name === 'SubmissionEvents' ? '投稿活动管理' : isTasks ? '事项管理' : '活动管理' }}
+          {{ utility || (route.name === 'SubmissionEvents' ? '投稿活动管理' : isTasks ? '事项管理' : '活动管理') }}
         </h1>
         <p class="text-gray-500 mt-2">
           {{
@@ -332,7 +333,7 @@ onUnmounted(() => clearInterval(completionTimer));
           }}
         </p>
       </div>
-      <div v-if="route.name !== 'SubmissionEvents'" class="flex flex-wrap gap-3">
+      <div v-if="!utility && route.name !== 'SubmissionEvents'" class="flex flex-wrap gap-3">
         <button class="btn-secondary" :disabled="!ready || loading" @click="monthlyOpen = true">月行程图导入</button>
         <button v-if="facebookImageEvents.length" class="btn-secondary" :disabled="repairBusy || loading" @click="repairImages">{{repairBusy?'正在转存 FB 图片…':'转存现有 FB 图片（'+facebookImageEvents.length+' 场）'}}</button>
         <button
@@ -368,9 +369,9 @@ onUnmounted(() => clearInterval(completionTimer));
       正在加载活动与事项…
     </p>
     <template v-else-if="ready">
-      <section v-if="!isTasks" class="border rounded-xl p-4 space-y-3">
-        <button class="btn-secondary" @click="diagnosticOpen=!diagnosticOpen">数据异常检查 · {{dataProblems.length}} 项 {{diagnosticOpen?'收起':'展开'}}</button>
-        <template v-if="diagnosticOpen">
+      <section v-if="route.name==='EventDiagnostics'" class="utility-content space-y-3">
+        <p class="text-gray-500">共 {{dataProblems.length}} 项待检查</p>
+        <template v-if="true">
           <p class="text-sm text-gray-500">检查当前管理列表中的活动及已发布事项。修改保存后自动复查；不包含网络、权限或服务故障。</p>
           <p v-if="!dataProblems.length" class="text-green-700">未发现字段异常。</p>
           <article v-for="(issue,index) in dataProblems" :key="issue.event.id+issue.field+index" class="border rounded-lg p-3 flex flex-wrap justify-between gap-3">
@@ -380,9 +381,9 @@ onUnmounted(() => clearInterval(completionTimer));
         </template>
       </section>
 
-      <section v-if="!isTasks" class="border rounded-xl p-4 space-y-3">
-        <button class="btn-secondary" @click="trashOpen = !trashOpen">{{ trashOpen ? '收起' : '打开' }}已删除活动 · 回收站（{{ deletedEvents.length }}）</button>
-        <template v-if="trashOpen">
+      <section v-if="route.name==='EventTrash'" class="utility-content space-y-3">
+        <p class="text-gray-500">已删除 {{deletedEvents.length}} 场活动</p>
+        <template v-if="true">
           <p class="text-sm text-gray-500">删除后保留3天，到期自动清除（每5分钟检查）。恢复后活动及事项均为草稿，确认后可重新发布。</p>
           <p v-if="!deletedEvents.length" class="text-gray-500">回收站为空。</p>
           <article v-for="event in deletedEvents" :key="event.id" class="border rounded-lg p-3 flex flex-wrap justify-between gap-3">
@@ -392,7 +393,7 @@ onUnmounted(() => clearInterval(completionTimer));
         </template>
       </section>
       <template v-if="!isTasks">
-        <div class="flex flex-wrap gap-3">
+        <div v-if="!utility || route.name==='EventDuplicates'" class="flex flex-wrap gap-3">
           <input
             v-model="search"
             aria-label="搜索活动"
@@ -449,7 +450,7 @@ onUnmounted(() => clearInterval(completionTimer));
             <option value="type-asc">活动类型：升序</option></select
           ><button class="btn-secondary" @click="load">刷新</button>
         </div>
-        <details :open="similarOpen" @toggle="onSimilarToggle" class="bg-white rounded-xl border p-4">
+        <details v-if="route.name==='EventDuplicates'" open @toggle="onSimilarToggle" class="bg-white rounded-xl border p-4">
           <summary class="cursor-pointer font-semibold">相似活动（≥80%） · {{ similarPairs.length }} 对</summary>
           <p class="text-sm text-gray-500 my-3">按名称、重叠日期和艺人综合比较，仅供查重参考。保留当前筛选命中的活动及其相似记录；不同日期的独立场次不列入。</p>
           <article v-for="pair in visibleSimilar" :key="pair.key" class="border-t py-4">
@@ -477,7 +478,7 @@ onUnmounted(() => clearInterval(completionTimer));
           <p v-if="!similarPairs.length" class="text-gray-500">暂无达到 80% 的相似活动。</p>
           <button v-if="visibleSimilar.length < similarPairs.length" class="btn-secondary mt-3" @click="similarPage++">显示更多</button>
         </details>
-        <details :open="ignoredOpen" @toggle="e => { if (e.target.isConnected) ignoredOpen = e.target.open; }" class="bg-white rounded-xl border p-4">
+        <details v-if="route.name==='EventIgnored'" open @toggle="e => { if (e.target.isConnected) ignoredOpen = e.target.open; }" class="bg-white rounded-xl border p-4">
           <summary class="cursor-pointer font-semibold">已忽略 · {{ ignoredPairs.length }} 对</summary>
           <p class="text-sm text-gray-500 my-3">已确认不重复的活动组合，后台成员共享；忽略不会删除活动。</p>
           <article v-for="pair in ignoredPairs.slice(0, ignoredPage * 10)" :key="pair.key" class="border-t py-3">
@@ -491,6 +492,7 @@ onUnmounted(() => clearInterval(completionTimer));
           <p v-if="!ignoredPairs.length" class="text-gray-500 mt-3">暂无已忽略活动。</p>
           <button v-if="ignoredPairs.length > ignoredPage * 10" class="btn-secondary" @click="ignoredPage++">显示更多</button>
         </details>
+        <template v-if="!utility">
         <div class="flex flex-wrap items-center gap-3">
           <label><input type="checkbox" :checked="!!selectable.length && selected.length === selectable.length" @change="toggleAll" /> 全选当前筛选结果</label>
           <button v-if="route.name !== 'SubmissionEvents'" class="btn-secondary" :disabled="actionBusy || selected.length < 2" @click="openSeries">归为同一系列</button>
@@ -598,6 +600,7 @@ onUnmounted(() => clearInterval(completionTimer));
             </button>
           </div>
         </div>
+        </template>
       </template>
       <template v-else>
         <div class="flex flex-wrap gap-3">
