@@ -1,4 +1,4 @@
-@import 'tailwindcss';
+@import "tailwindcss";
 @config '../tailwind.config.js';
 
 @layer base {
@@ -120,4 +120,354 @@ aside {
 }
 .text-primary-600 {
   color: #5b6a5f !important;
+}
+/* Minimal editorial workspace */
+.admin-shell {
+  min-height: 100dvh;
+  background: #fff;
+  color: #1b1c1a;
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Microsoft YaHei",
+    sans-serif;
+}
+.studio-header {
+  height: 100px;
+  padding: 0 5vw;
+  border-bottom: 1px solid #e9e9e5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  background: #fffffff5;
+  position: relative;
+  z-index: 40;
+}
+.studio-brand {
+  font:
+    700 35px/1 Georgia,
+    "Times New Roman",
+    serif;
+  letter-spacing: -2px;
+}
+.studio-brand small {
+  display: block;
+  font:
+    9px/1.5 Arial,
+    sans-serif;
+  letter-spacing: 2px;
+  margin-top: 9px;
+  color: #777;
+}
+.studio-primary {
+  display: flex;
+  gap: 32px;
+  align-items: center;
+  font-size: 13px;
+}
+.studio-primary a {
+  padding: 15px 0;
+  color: #888;
+  border-bottom: 1px solid transparent;
+}
+.studio-primary [aria-current="page"] {
+  color: #171817;
+  border-color: #171817;
+}
+.studio-account {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  font-size: 12px;
+}
+.account-name {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-toggle {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid #e7e7e2;
+  border-radius: 50%;
+}
+.menu-toggle span {
+  width: 16px;
+  height: 1px;
+  background: #222;
+}
+.studio-subnav {
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  padding: 0 5vw;
+  min-height: 60px;
+  border-bottom: 1px solid #e9e9e5;
+}
+.studio-subnav > span {
+  font-size: 11px;
+  color: #888;
+  white-space: nowrap;
+}
+.studio-subnav nav {
+  display: flex;
+  gap: 24px;
+  overflow: auto;
+  font-size: 12px;
+}
+.studio-subnav a {
+  padding: 20px 0;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+.studio-subnav [aria-current="page"] {
+  border-color: #171817;
+}
+.studio-main {
+  max-width: 1640px;
+  padding: 48px 5vw 80px;
+  margin: auto;
+  min-height: 70dvh;
+  outline: none;
+}
+.studio-footer {
+  border-top: 1px solid #eee;
+  padding: 24px 5vw;
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: #999;
+}
+.menu-backdrop {
+  position: fixed;
+  inset: 100px 0 0;
+  z-index: 35;
+  background: #0002;
+  backdrop-filter: blur(6px);
+  overflow: auto;
+}
+.studio-menu {
+  background: white;
+  padding: 30px 5vw 36px;
+  box-shadow: 0 20px 30px #00000008;
+}
+.studio-menu > header,
+.studio-menu > footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #888;
+}
+.studio-menu > header button {
+  font-size: 28px;
+  color: #222;
+}
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 30px;
+  padding: 28px 0 40px;
+}
+.menu-grid h2 {
+  font-size: 11px;
+  color: #999;
+  margin-bottom: 18px;
+}
+.menu-grid a {
+  display: block;
+  font-size: 14px;
+  padding: 8px 0;
+}
+.menu-grid [aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+.studio-menu > footer {
+  border-top: 1px solid #eee;
+  padding-top: 20px;
+}
+.skip-link {
+  position: fixed;
+  top: -100px;
+  z-index: 100;
+  background: #222;
+  color: white;
+  padding: 12px;
+}
+.skip-link:focus {
+  top: 8px;
+}
+.editorial-heading {
+  padding: 12px 0 36px;
+  margin-bottom: 32px;
+  border-bottom: 1px solid #dfdfda;
+}
+.editorial-heading > p:first-child {
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: #888;
+}
+.editorial-heading h1 {
+  font-size: 42px;
+  font-weight: 500;
+  letter-spacing: -1.5px;
+  margin: 16px 0;
+}
+.editorial-heading h1 span {
+  font:
+    normal 40px/1.2 Georgia,
+    serif;
+  margin-left: 24px;
+  color: #999;
+}
+.editorial-heading > p:last-child {
+  font-size: 13px;
+  color: #888;
+}
+.admin-shell .btn-primary {
+  background: #1d1e1b !important;
+  border-radius: 30px !important;
+  box-shadow: none !important;
+  padding: 10px 22px;
+}
+.admin-shell .btn-secondary {
+  background: white;
+  border: 1px solid #deded8;
+  border-radius: 30px !important;
+  padding: 9px 18px;
+}
+.admin-shell .btn-ghost {
+  color: #41443c;
+  border-radius: 30px;
+}
+.admin-shell .card,
+.admin-shell .card-hover {
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+.admin-shell input:focus-visible,
+.admin-shell select:focus-visible,
+.admin-shell button:focus-visible,
+.admin-shell a:focus-visible {
+  outline: 2px solid #7895b2;
+  outline-offset: 3px;
+}
+.admin-shell .input-field {
+  border-radius: 8px !important;
+}
+.admin-shell .text-primary-600 {
+  color: #41443c !important;
+}
+.admin-shell main > section > header h1 {
+  font-weight: 500;
+  letter-spacing: -0.7px;
+}
+.overview-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 36px;
+}
+.overview-link {
+  padding: 28px 0;
+  border-top: 1px solid #deded8;
+}
+.overview-link small {
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: #999;
+}
+.overview-link h2 {
+  font-size: 24px;
+  margin: 14px 0;
+}
+.overview-link p {
+  font-size: 13px;
+  color: #888;
+  line-height: 1.8;
+}
+.overview-link:hover h2 {
+  text-decoration: underline;
+  text-underline-offset: 7px;
+}
+@media (max-width: 900px) {
+  .studio-primary {
+    gap: 18px;
+  }
+  .account-name {
+    display: none;
+  }
+  .menu-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .studio-main {
+    padding-top: 30px;
+  }
+}
+@media (max-width: 640px) {
+  .studio-header {
+    height: 80px;
+    padding: 0 22px;
+  }
+  .studio-primary {
+    display: none;
+  }
+  .studio-brand {
+    font-size: 30px;
+  }
+  .menu-backdrop {
+    top: 80px;
+  }
+  .studio-subnav {
+    padding: 0 22px;
+    gap: 20px;
+  }
+  .studio-main {
+    padding: 28px 22px 60px;
+  }
+  .menu-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .editorial-heading h1 {
+    font-size: 32px;
+  }
+  .editorial-heading h1 span {
+    display: block;
+    font-size: 30px;
+    margin: 12px 0 0;
+  }
+  .overview-links {
+    grid-template-columns: 1fr;
+  }
+  .studio-footer span:last-child {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}
+
+.import-route {
+  padding-bottom: 80px;
+}
+.studio-primary a:hover,
+.studio-subnav a:hover {
+  color: #171817;
+}
+.studio-primary a:focus-visible,
+.menu-grid a:focus-visible {
+  outline-offset: 5px;
 }

@@ -42,7 +42,6 @@ import {
   taskLabel,
 } from '@/lib/tasks';
 import EventFormModal from '@/components/EventFormModal.vue';
-import EventImportModal from '@/components/EventImportModal.vue';
 import MonthlyImportModal from '@/components/MonthlyImportModal.vue';
 const monthlyOpen=ref(false),repairBusy=ref(false);
 import {facebookImage} from '@/lib/event-images';
@@ -75,8 +74,7 @@ const loading = ref(true),
   ready = ref(false),
   modal = ref(false),
   editing = ref(null);
-const importOpen = ref(false),
-  company = ref(''),
+const company = ref(''),
   eventType = ref(''),
   artistType = ref(''),
   sort = ref('today-first');
@@ -280,7 +278,6 @@ async function load() {
 }
 async function saved() {
   modal.value = false;
-  importOpen.value = false;
   notice.value = '活动与参与事项已一起保存。';
   await load();
 }
@@ -341,7 +338,7 @@ onUnmounted(() => clearInterval(completionTimer));
         <button
           class="btn-secondary"
           :disabled="!ready || loading"
-          @click="importOpen = true"
+          @click="router.push('/import')"
         >
           批量导入</button
         ><button
@@ -660,13 +657,7 @@ onUnmounted(() => clearInterval(completionTimer));
       </template>
     </template>
     <MonthlyImportModal v-if="monthlyOpen" :workspace="workspace" @close="monthlyOpen=false" @imported="load" />
-    <EventImportModal
-      v-if="importOpen"
-      :workspace="workspace"
-      @close="importOpen = false"
-      @imported="load"
-      @saved="saved"
-    />
+
     <EventFormModal
       v-if="modal"
       :event="editing"

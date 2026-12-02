@@ -49,3 +49,13 @@ test('Drama management is restricted to approved administrators',async()=>{
   assert.equal(menuFor(role).includes('/drama'),role==='admin');
  }
 });
+
+test('standalone import keeps editor approval and role checks on direct navigation',async()=>{
+ for(const role of ['admin','collaborator_fan','official_account','company_staff']){
+  const router=routerFor({role}),parent=router.options.routes.find(r=>r.path==='/'),route=parent.children.find(r=>r.path==='import');
+  assert.ok(route);assert.equal(route.meta.editorAllowed,true);
+  let destination='allowed';await router.guard({...route,fullPath:'/import',matched:[parent,route]}, {},value=>{destination=value??'allowed';});
+  assert.equal(destination==='allowed',['admin','collaborator_fan'].includes(role));
+  assert.equal(menuFor(role).includes('/import'),['admin','collaborator_fan'].includes(role));
+ }
+});
