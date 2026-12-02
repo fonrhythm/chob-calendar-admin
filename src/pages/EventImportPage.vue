@@ -46,7 +46,7 @@ onUnmounted(() => window.removeEventListener("beforeunload", unload));
       {{ error }} <button class="btn-secondary" @click="load">重试</button>
     </p>
     <EventImportModal
-      v-else-if="workspace"
+      v-if="workspace"
       ref="editor"
       full-page
       :workspace="workspace"
@@ -54,6 +54,6 @@ onUnmounted(() => window.removeEventListener("beforeunload", unload));
       @imported="load"
       @saved="load"
     />
-    <p v-else>正在加载导入工作区…</p>
+    <p v-if="!workspace && !error">正在加载导入工作区…</p>
   </section>
 </template>
