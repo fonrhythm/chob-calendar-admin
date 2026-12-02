@@ -1,4 +1,24 @@
 <script setup>
+import {feedRegion} from '@/lib/feed-region.js';
+const diagnosticOpen=ref(false);
+const dataProblems=computed(()=>{
+ const issues=[];
+ const validDate=v=>typeof v==='string' && /^\d{4}-\d{2}-\d{2}$/.test(v.slice(0,10)) && Number.isFinite(Date.parse(v.slice(0,10))) && new Date(v.slice(0,10)).toISOString().slice(0,10)===v.slice(0,10);
+ for(const event of workspace.value.events){
+  const add=(field,value,reason)=>issues.push({event,field,value:String(value||'未填写'),reason});
+  if(!event.title?.trim())add('活动名称',event.title,'名称不能为空');
+  if(!validDate(event.date))add('活动日期',event.date,'请填写有效日期');
+  const end=event.attributes?.end_date;
+  if(end&&(!validDate(end)||end<event.date))add('结束日期',end,'结束日期无效或早于开始日期');
+  const region=event.attributes?.region||event.location_region;
+  if(!['thailand','china','oversea'].includes(feedRegion(region)))add('地区',region,'前端无法识别，请在编辑中选择泰国或海外');
+  for(const task of workspace.value.tasks.filter(t=>t.event_id===event.id&&t.status==='published')){
+   if(!validDate(task.start_date))add('事项开始日期',task.start_date,'已发布事项缺少有效日期，请在活动的事项区修改');
+   if(task.end_date&&(!validDate(task.end_date)||task.end_date<task.start_date))add('事项结束日期',task.end_date,'事项结束日期无效或早于开始日期');
+  }
+ }
+ return issues;
+});
 import {scopeEventWorkspace} from '@/lib/submission-events.js';
 import {copyEvent} from '@/lib/copy-event.js';
 const copying=ref(false);
@@ -351,6 +371,18 @@ onUnmounted(() => clearInterval(completionTimer));
       正在加载活动与事项…
     </p>
     <template v-else-if="ready">
+      <section v-if="!isTasks" class="border rounded-xl p-4 space-y-3">
+        <button class="btn-secondary" @click="diagnosticOpen=!diagnosticOpen">数据异常检查 · {{dataProblems.length}} 项 {{diagnosticOpen?'收起':'展开'}}</button>
+        <template v-if="diagnosticOpen">
+          <p class="text-sm text-gray-500">检查当前管理列表中的活动及已发布事项。修改保存后自动复查；不包含网络、权限或服务故障。</p>
+          <p v-if="!dataProblems.length" class="text-green-700">未发现字段异常。</p>
+          <article v-for="(issue,index) in dataProblems" :key="issue.event.id+issue.field+index" class="border rounded-lg p-3 flex flex-wrap justify-between gap-3">
+            <div><p class="font-semibold">{{issue.event.title||'未命名活动'}} · {{issue.event.date}}</p><p class="text-sm text-red-700">{{issue.field}}：{{issue.value}}</p><p class="text-sm">{{issue.reason}}</p></div>
+            <button class="btn-secondary" @click="edit(issue.event)">修改活动</button>
+          </article>
+        </template>
+      </section>
+
       <section v-if="!isTasks" class="border rounded-xl p-4 space-y-3">
         <button class="btn-secondary" @click="trashOpen = !trashOpen">{{ trashOpen ? '收起' : '打开' }}已删除活动 · 回收站（{{ deletedEvents.length }}）</button>
         <template v-if="trashOpen">
