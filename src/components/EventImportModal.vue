@@ -15,6 +15,7 @@ const completed = ref(0),
   editingId = ref(""),
   importMode = ref("draft");
 const editFields = {
+  spectator_status: "围观情况（可围观/不可围观/留空）",
   name: "艺人（多人用 / 分隔）",
   activity: "活动名称",
   date: "日期",
@@ -86,6 +87,7 @@ async function focusProblem(id = errorRowId.value) {
 }
 function fieldHasProblem(key, problems) {
   const terms = {
+    spectator_status: /围观/,
     name: /艺人|重复/,
     activity: /名称/,
     date: /日期|重复/,

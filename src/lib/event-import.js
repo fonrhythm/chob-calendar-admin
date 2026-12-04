@@ -4,6 +4,10 @@ import { normalize, parseCsv } from './artists.js';
 import { eventTime, imageUrls, validateEvent } from './event-fields.js';
 
 const aliases = {
+  围观情况: 'spectator_status',
+  围观状态: 'spectator_status',
+  '围观情况(可围观/不可围观/留空)': 'spectator_status',
+  spectator_status: 'spectator_status',
   艺人: 'name',
   显示名称: 'name',
   活动日期: 'date',
@@ -217,6 +221,9 @@ export function previewImport(rows, workspace, defaults = {}) {
           ? '其他国家或地区'
           : text(r.thailand);
     const timeText = importTime(r.time);
+    const spectatorValue=text(r.spectator_status);
+    const spectatorMap={'可围观':'allowed','不可围观':'not_allowed','留空':'','allowed':'allowed','not_allowed':'not_allowed','':''};
+    if(!Object.hasOwn(spectatorMap,spectatorValue))problems.push('围观情况请填写可围观、不可围观或留空');
     const event = {
       id,
       title: text(r.activity),
@@ -240,6 +247,7 @@ export function previewImport(rows, workspace, defaults = {}) {
       ticket_url: text(r.ticket_url),
       status: 'draft',
       attributes: {
+        spectator_status: spectatorMap[spectatorValue] || '',
         activity_category: category,
         unmatched_import_names: unresolved,
         import_artist_names: names,
