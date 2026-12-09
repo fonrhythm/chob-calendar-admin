@@ -1,4 +1,5 @@
 <script setup>
+import {selectPage,publicationIssues} from '@/lib/bulk-publish.js';
 import {feedRegion} from '@/lib/feed-region.js';
 const diagnosticOpen=ref(false);
 const dataProblems=computed(()=>{
@@ -82,10 +83,14 @@ const trashOpen = ref(false);
 const deletedEvents = computed(() => workspace.value.deletedEvents || []);
 const trashDate = value => value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '等待安排';
 const selected = ref([]), actionBusy = ref(false);
-const selectable = computed(() => filtered.value.map((event) => event.id));
+const selectable = computed(() => visible.value.map((event) => event.id));
 function toggleAll(e) {
-  selected.value = e.target.checked ? [...selectable.value] : [];
+  selected.value = selectPage(selected.value,selectable.value,e.target.checked);
 }
+const publishProblems=ref([]),publishProblemsOpen=ref(false);
+function unselectProblems(){const ids=new Set(publishProblems.value.map(p=>p.id));selected.value=selected.value.filter(id=>!ids.has(id));}
+function fixPublishProblem(id){const event=workspace.value.events.find(e=>e.id===id);if(event){publishProblemsOpen.value=false;edit(event);}}
+async function deletePublishProblem(id){await runAction([id],'delete');publishProblems.value=publishProblems.value.filter(p=>workspace.value.events.some(e=>e.id===p.id));}
 const seriesOpen = ref(false), seriesRoot = ref('');
 const seriesSelection = computed(() => workspace.value.events.filter(e => selected.value.includes(e.id)).sort((a,b) => String(a.date).localeCompare(String(b.date)) || String(a.time || '').localeCompare(String(b.time || '')) || a.id.localeCompare(b.id)));
 function openSeries() {
@@ -120,6 +125,7 @@ async function saveSeries() {
 }
 async function runAction(ids, operation) {
   if (!ids.length || actionBusy.value) return;
+  if(operation==='publish'){const problems=publicationIssues(ids,workspace.value.events,workspace.value.tasks);if(problems.length){publishProblems.value=problems;publishProblemsOpen.value=true;return;}}
   const label = operation === 'delete' ? '移入回收站（3天后自动清除）' : operation === 'restore' ? '恢复为草稿' : '即刻发布';
   if (!window.confirm(`确定${label} ${ids.length} 个活动？`)) return;
   actionBusy.value = true;
@@ -127,10 +133,10 @@ async function runAction(ids, operation) {
   try {
     if (operation === 'restore') await rpc('chob_restore_events', { event_ids: ids });
     else await manageEvents(ids, operation);
-    selected.value = [];
+    selected.value = selected.value.filter(id=>!ids.includes(id));if(operation==='publish'){publishProblemsOpen.value=false;publishProblems.value=[];}
     notice.value = `已${label} ${ids.length} 个活动。`;
     await load();
-  } catch (e) { error.value = e.message; }
+   } catch (e) { error.value = e.message;if(operation==='publish'){publishProblems.value=ids.map(id=>{const event=workspace.value.events.find(e=>e.id===id);return {id,title:event?.title||'活动已变动',date:event?.date||'',message:'服务端未完成发布：'+e.message+'（尚未定位到具体字段，请核对或刷新）'};});publishProblemsOpen.value=true;} }
   finally { actionBusy.value = false; }
 }
 const pendingMerge = ref(null);
@@ -494,7 +500,7 @@ onUnmounted(() => clearInterval(completionTimer));
         </details>
         <template v-if="!utility">
         <div class="flex flex-wrap items-center gap-3">
-          <label><input type="checkbox" :checked="!!selectable.length && selected.length === selectable.length" @change="toggleAll" /> 全选当前筛选结果</label>
+          <label><input type="checkbox" :checked="!!selectable.length && selectable.every(id=>selected.includes(id))" @change="toggleAll" /> 选中当前页全部</label>
           <button v-if="route.name !== 'SubmissionEvents'" class="btn-secondary" :disabled="actionBusy || selected.length < 2" @click="openSeries">归为同一系列</button>
           <button class="btn-secondary" :disabled="actionBusy || !selected.length" @click="runAction(selected, 'publish')">批量即刻发布</button>
           <button class="btn-secondary text-red-700" :disabled="actionBusy || !selected.length" @click="runAction(selected, 'delete')">批量删除</button>
@@ -685,8 +691,10 @@ onUnmounted(() => clearInterval(completionTimer));
       <footer><button class="btn-secondary" :disabled="actionBusy" @click="seriesOpen = false">取消</button><button class="btn-primary" :disabled="actionBusy" @click="saveSeries">{{ actionBusy ? '保存中…' : '确认归组' }}</button></footer>
     </section>
   </div>
-</template>
+<div v-if="publishProblemsOpen" class="publish-problem-backdrop"><section role="dialog" aria-modal="true" aria-label="批量发布问题" class="publish-problem-dialog"><h2>这些活动暂时无法发布</h2><p>当前未发布本批活动。修正后可重试，或取消问题活动的勾选；其他已选活动会保留。</p><article v-for="problem in publishProblems" :key="problem.id"><label><input v-model="selected" type="checkbox" :value="problem.id" /> {{problem.date}} · {{problem.title}}</label><p role="alert">{{problem.message}}</p><small>编号：{{problem.id}}</small><div><button type="button" @click="fixPublishProblem(problem.id)" :disabled="actionBusy">修正此条</button><button type="button" @click="deletePublishProblem(problem.id)" :disabled="actionBusy">删除此条</button></div></article><footer><button @click="unselectProblems" :disabled="actionBusy">取消勾选全部问题活动</button><button @click="publishProblemsOpen=false" :disabled="actionBusy">返回列表</button><button @click="runAction([...selected], 'publish')" :disabled="actionBusy||!selected.length">发布已选 {{selected.length}} 条</button></footer></section></div></template>
 
 <style scoped>
 .series-overlay{position:fixed;inset:0;z-index:100;background:#0005;backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px}.series-dialog{width:560px;max-width:100%;max-height:85dvh;overflow:auto;background:#f7f6f2;border:1px solid #dedbd4;border-radius:22px;padding:24px;box-shadow:0 24px 80px #0003}.series-dialog h2{font-size:22px;font-weight:700}.series-dialog p{font-size:14px;line-height:1.7;margin:12px 0;color:#6e706a}.series-dialog label{display:block;font-weight:600;font-size:14px}.series-dialog select{display:block;width:100%;margin-top:8px;background:white;border:1px solid #dedbd4;border-radius:12px;padding:12px;min-width:0}.series-dialog ul{max-height:240px;overflow:auto;margin:16px 0;font-size:13px}.series-dialog li{padding:10px 0;border-bottom:1px solid #e2dfd9;overflow-wrap:anywhere}.series-dialog footer{display:flex;justify-content:flex-end;gap:10px}
 </style>
+
+<style scoped>.publish-problem-backdrop{position:fixed;inset:0;background:#0006;z-index:1000;display:grid;place-items:center;padding:20px}.publish-problem-dialog{background:white;color:#202020;border-radius:14px;padding:24px;width:min(760px,100%);max-height:85vh;overflow:auto}.publish-problem-dialog h2{font-size:22px}.publish-problem-dialog article{border-top:1px solid #ddd;padding:16px 0}.publish-problem-dialog article p{color:#a13c32;margin:8px 0}.publish-problem-dialog button{border:1px solid #ccc;border-radius:8px;padding:8px 12px;margin:8px 8px 0 0}.publish-problem-dialog footer{position:sticky;bottom:-24px;background:white;padding:14px 0}.publish-problem-dialog small{display:block;color:#777}</style>

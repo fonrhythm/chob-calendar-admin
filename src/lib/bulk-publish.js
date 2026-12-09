@@ -1,0 +1,3 @@
+import {validateEvent} from './event-fields.js';
+export function selectPage(selected,pageIds,checked){const ids=new Set(pageIds);return checked?[...new Set([...selected,...pageIds])]:selected.filter(id=>!ids.has(id));}
+export function publicationIssues(ids,events,tasks=[]){const byId=new Map(events.map(e=>[e.id,e]));return ids.flatMap(id=>{const event=byId.get(id);if(!event)return [{id,title:'活动已变动',date:'',message:'活动已不存在，请刷新后取消选择。'}];const message=validateEvent({...event,status:'published'},tasks.filter(t=>t.event_id===id));return message?[{id,title:event.title||'未命名活动',date:event.date||'日期未填写',message}]:[];});}
