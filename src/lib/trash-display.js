@@ -1,0 +1,7 @@
+import {filterSortEvents,eventArtistNames} from './event-fields.js';import {normalizeSearch} from './artistFilters.js';
+export function recoverable(event,now=Date.now()){const expires=Date.parse(event.trash_expires_at);return Number.isFinite(expires)&&expires>now;}
+export function trashRows(events,workspace,{query='',sort='deleted-desc',mode='recoverable',company='',type='',artistType=''}={},now=Date.now()){
+ const terms=normalizeSearch(query).split(/\s+/).filter(Boolean);const matches=events.filter(e=>(mode==='all'||(mode==='recoverable'?recoverable(e,now):!recoverable(e,now)))).filter(e=>{const names=(workspace.pairs||[]).filter(p=>(e.attributes?.cp_ids||[]).includes(p.id)).map(p=>p.cp_name).join(' ');const text=normalizeSearch([e.id,e.title,eventArtistNames(e,workspace.artists||[]),names,e.date,e.time,e.location,e.location_region,e.company,e.attributes?.note,e.attributes?.admin_deleted_at,e.trash_expires_at].join(' '));return terms.every(t=>text.includes(t));});
+ const rows=filterSortEvents(matches,workspace.artists||[],workspace.types||[],{company,type,artistType,sort:['deleted-desc','deleted-asc','expiry-asc'].includes(sort)?'date-asc':sort,pairs:workspace.pairs||[]});
+ if(['deleted-desc','deleted-asc','expiry-asc'].includes(sort))rows.sort((a,b)=>{const field=sort==='expiry-asc'?'trash_expires_at':null;const stamp=e=>Date.parse(field?e[field]:e.attributes?.admin_deleted_at)||0;return (sort==='deleted-desc'?-1:1)*(stamp(a)-stamp(b))||String(a.id).localeCompare(String(b.id));});return rows;
+}

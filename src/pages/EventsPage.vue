@@ -1,4 +1,10 @@
 <script setup>
+import EventCompareCard from '@/components/EventCompareCard.vue';import {trashRows,recoverable} from '@/lib/trash-display.js';
+const trashQuery=ref(''),trashSort=ref('deleted-desc'),trashMode=ref('recoverable');const trashCompany=ref(''),trashType=ref(''),trashArtistType=ref('');const trashLimit=ref(40);
+const trashVisible=computed(()=>trashRows(deletedEvents.value,workspace.value,{query:trashQuery.value,sort:trashSort.value,mode:trashMode.value,company:trashCompany.value,type:trashType.value,artistType:trashArtistType.value},currentTime.value));
+const recoverableCount=computed(()=>deletedEvents.value.filter(e=>recoverable(e,currentTime.value)).length);
+watch([trashQuery,trashSort,trashMode,trashCompany,trashType,trashArtistType],()=>trashLimit.value=40);
+
 import {selectPage,publicationIssues} from '@/lib/bulk-publish.js';
 import {feedRegion} from '@/lib/feed-region.js';
 const diagnosticOpen=ref(false);
@@ -127,7 +133,7 @@ async function runAction(ids, operation) {
   if (!ids.length || actionBusy.value) return;
   if(operation==='publish'){const problems=publicationIssues(ids,workspace.value.events,workspace.value.tasks);if(problems.length){publishProblems.value=problems;publishProblemsOpen.value=true;return;}}
   const label = operation === 'delete' ? '移入回收站（3天后自动清除）' : operation === 'restore' ? '恢复为草稿' : '即刻发布';
-  if (!window.confirm(`确定${label} ${ids.length} 个活动？`)) return;
+  if (!window.confirm(`确定${label} ${ids.length} 个活动？`+(operation==='delete'?'\n'+ids.map(id=>workspace.value.events.find(e=>e.id===id)?.title||id).join('\n'):''))) return;
   actionBusy.value = true;
   error.value = '';
   try {
@@ -388,14 +394,15 @@ onUnmounted(() => clearInterval(completionTimer));
       </section>
 
       <section v-if="route.name==='EventTrash'" class="utility-content space-y-3">
-        <p class="text-gray-500">已删除 {{deletedEvents.length}} 场活动</p>
+        <p class="text-gray-500">可恢复 {{recoverableCount}} 场 · 已过期留档 {{deletedEvents.length-recoverableCount}} 场 · 当前匹配 {{trashVisible.length}} 场</p><div class="flex flex-wrap gap-3"><input v-model="trashQuery" class="input-field" aria-label="搜索回收站" placeholder="搜索活动、艺人、日期、地点或编号"/><select v-model="trashMode" class="input-field" aria-label="回收站范围"><option value="recoverable">三天内可恢复</option><option value="expired">已过期留档</option><option value="all">全部记录</option></select><select v-model="trashSort" class="input-field" aria-label="回收站排序"><option value="deleted-desc">删除时间：最新优先</option><option value="deleted-asc">删除时间：最早优先</option><option value="expiry-asc">恢复截止：最早优先</option><option value="today-first">今天起的活动优先</option><option value="date-asc">活动日期：从近到远</option><option value="date-desc">活动日期：从远到近</option><option value="created_at-desc">录入时间：最新优先</option><option value="artist-asc">艺人名称：升序</option><option value="title-asc">活动名称：升序</option><option value="company-asc">公司：升序</option><option value="type-asc">活动类型：升序</option></select><select v-model="trashCompany" class="input-field"><option value="">全部公司</option><option v-for="c in [...new Set(deletedEvents.map(e=>e.company).filter(Boolean))]" :key="c">{{c}}</option></select><select v-model="trashType" class="input-field"><option value="">全部活动类型</option><option v-for="t in ACTIVITY_TYPES" :key="t.id" :value="t.id">{{recordLabel(t)}}</option></select><button class="btn-secondary" @click="load">刷新</button></div>
         <template v-if="true">
-          <p class="text-sm text-gray-500">删除后保留3天，到期自动清除（每5分钟检查）。恢复后活动及事项均为草稿，确认后可重新发布。</p>
-          <p v-if="!deletedEvents.length" class="text-gray-500">回收站为空。</p>
-          <article v-for="event in deletedEvents" :key="event.id" class="border rounded-lg p-3 flex flex-wrap justify-between gap-3">
-            <div><p class="font-semibold">{{ event.title || '未命名活动' }}</p><p class="text-sm">活动日期：{{ event.date }} · 删除时间：{{ trashDate(event.attributes.admin_deleted_at) }}</p><p class="text-sm text-gray-500">自动清除：{{ trashDate(event.trash_expires_at) }}</p></div>
-            <button class="btn-secondary" :disabled="actionBusy || new Date(event.trash_expires_at) <= new Date()" @click="runAction([event.id], 'restore')">恢复为草稿</button>
+          <p class="text-sm text-gray-500">删除后有3天恢复期。到期每5分钟检查清理；关联事项、来源或审核历史的记录会留档，不再提供恢复。默认只显示可恢复活动。恢复后活动及事项均为草稿，需确认后重新发布。</p>
+          <p v-if="!trashVisible.length" class="text-gray-500">当前条件下没有记录，可调整搜索或切换范围。</p>
+          <article v-for="event in trashVisible.slice(0,trashLimit)" :key="event.id" class="border rounded-lg p-3 flex flex-wrap justify-between gap-3">
+            <div><p class="font-semibold">{{ event.title || '未命名活动' }}</p><p class="text-sm">活动日期：{{ event.date }} · 删除时间：{{ trashDate(event.attributes.admin_deleted_at) }}</p><p class="text-sm text-gray-500">恢复截止：{{ trashDate(event.trash_expires_at) }}</p></div>
+            <button class="btn-secondary" :disabled="actionBusy || !recoverable(event,currentTime)" @click="runAction([event.id], 'restore')">恢复为草稿</button>
           </article>
+<button v-if="trashVisible.length>trashLimit" class="btn-secondary" @click="trashLimit+=40">显示更多</button>
         </template>
       </section>
       <template v-if="!isTasks">
@@ -462,17 +469,7 @@ onUnmounted(() => clearInterval(completionTimer));
           <article v-for="pair in visibleSimilar" :key="pair.key" class="border-t py-4">
             <button class="btn-secondary mb-2" :disabled="ignoreBusy" @click="setIgnored(pair, true)">忽略：不是重复活动</button>
             <p class="font-semibold">相似度 {{ pair.percent }}% <small class="font-normal text-gray-500">名称 {{ pair.titlePercent }}% · 艺人 {{ pair.artistPercent }}% · 日期重叠</small></p>
-            <div class="grid md:grid-cols-2 gap-3 mt-2">
-              <div v-for="event in pair.events" :key="event.id" class="rounded-lg bg-gray-50 p-3">
-                <p class="font-semibold">{{ event.title }}</p>
-                <p>{{ eventArtistNames(event, workspace.artists) || '未关联艺人' }}</p>
-                <p class="text-sm text-gray-500">{{ event.date }}<span v-if="event.attributes?.end_date"> — {{ event.attributes.end_date }}</span> · {{ event.time || '时间待定' }} · {{ event.location || '场地待定' }} · {{ EVENT_STATUSES[event.status] || event.status }}</p>
-                <button class="btn-ghost" @click="edit(event)">编辑</button>
-                <button class="btn-ghost" :disabled="actionBusy" @click="mergePair(pair, event.id)">合并并保留此活动</button>
-                <button v-if="route.name !== 'SubmissionEvents'" class="btn-ghost whitespace-nowrap" @click="duplicate(event)">复制活动</button><button v-if="route.name !== 'SubmissionEvents'" class="btn-ghost whitespace-nowrap" @click="addSession(event)">新增场次</button>
-                  <button class="btn-ghost text-red-700" :disabled="actionBusy" @click="runAction([event.id], 'delete')">删除</button>
-              </div>
-            </div>
+<div class="grid md:grid-cols-2 gap-5 mt-3"><EventCompareCard v-for="event in pair.events" :key="event.id" :event="event" :artists="workspace.artists" :busy="actionBusy" @edit="edit(event)" @delete="runAction([event.id],'delete')" @keep="runAction(pair.events.filter(e=>e.id!==event.id).map(e=>e.id),'delete')" @merge="mergePair(pair,event.id)" @duplicate="duplicate(event)" @session="addSession(event)"/></div>
             <div v-if="pendingMerge?.pair.key === pair.key" class="border rounded-lg p-3 mt-3">
               <p>确认这两条为同一活动，并已核对保留记录的完整阵容和信息。</p>
               <p>保留：{{ pair.events.find(e => e.id === pendingMerge.keepId)?.title }}</p>
