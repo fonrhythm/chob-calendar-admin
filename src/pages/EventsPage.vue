@@ -1,4 +1,5 @@
 <script setup>
+import {readActionRows,patchActionWorkspace} from '@/lib/action-refresh.js';
 import EventCompareCard from '@/components/EventCompareCard.vue';import {trashRows,recoverable} from '@/lib/trash-display.js';
 const trashQuery=ref(''),trashSort=ref('deleted-desc'),trashMode=ref('recoverable');const trashCompany=ref(''),trashType=ref(''),trashArtistType=ref('');const trashLimit=ref(40);
 const trashVisible=computed(()=>trashRows(deletedEvents.value,workspace.value,{query:trashQuery.value,sort:trashSort.value,mode:trashMode.value,company:trashCompany.value,type:trashType.value,artistType:trashArtistType.value},currentTime.value));
@@ -32,7 +33,7 @@ const copying=ref(false);
 import { eventArtistTypeKeys, artistTypeLabels } from '@/lib/artistFilters';
 import { supabase } from '@/config/supabase';
 import { allRows, rpc } from '@/lib/api';
-import { findSimilarEvents } from '@/lib/event-similarity';
+import { findSimilarEvents,createSimilarityFinder } from '@/lib/event-similarity';
 import { ACTIVITY_TYPES } from '@/lib/activity-types';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import TaskCompletionControl from '@/components/TaskCompletionControl.vue';
@@ -141,7 +142,7 @@ async function runAction(ids, operation) {
     else await manageEvents(ids, operation);
     selected.value = selected.value.filter(id=>!ids.includes(id));if(operation==='publish'){publishProblemsOpen.value=false;publishProblems.value=[];}
     notice.value = `已${label} ${ids.length} 个活动。`;
-    await load();
+    try{const fresh=await readActionRows(supabase,ids);workspace.value=scopeEventWorkspace(patchActionWorkspace(workspace.value,ids,fresh),route.name==='SubmissionEvents');page.value=Math.min(page.value,totalPages.value);}catch(refreshError){error.value='操作已确认成功，但列表更新失败：'+refreshError.message+'。请点击刷新核对，请勿重复操作。';}
    } catch (e) { error.value = e.message;if(operation==='publish'){publishProblems.value=ids.map(id=>{const event=workspace.value.events.find(e=>e.id===id);return {id,title:event?.title||'活动已变动',date:event?.date||'',message:'服务端未完成发布：'+e.message+'（尚未定位到具体字段，请核对或刷新）'};});publishProblemsOpen.value=true;} }
   finally { actionBusy.value = false; }
 }
@@ -220,7 +221,8 @@ async function setIgnored(pair, ignore) {
   } catch(e) { error.value = '操作失败：' + e.message; }
   finally { ignoreBusy.value = false; }
 }
-const allSimilarPairs = computed(() => findSimilarEvents(workspace.value.events));
+const compareSimilar=createSimilarityFinder();
+const allSimilarPairs = computed(() => compareSimilar(workspace.value.events));
 const similarPairs = computed(() => {
   const ids = new Set(filtered.value.map(e => e.id));
   return allSimilarPairs.value.filter(p => !ignoredKeys.value.has(p.key) && p.events.some(e => ids.has(e.id)));

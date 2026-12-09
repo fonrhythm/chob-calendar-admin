@@ -25,3 +25,6 @@ export function findSimilarEvents(events, threshold=0.8) {
   }
   return pairs.sort((a,b)=>b.score-a.score||a.key.localeCompare(b.key));
 }
+
+// Page-local derived cache: only removals and non-matching-field changes reuse prior comparisons.
+export function createSimilarityFinder(compute=findSimilarEvents){let signatures=null,cached=[];return events=>{const rows=events.filter(e=>!e.attributes?.admin_deleted_at&&e.date);const next=new Map(rows.map(e=>[e.id,JSON.stringify([normalized(e.title),e.date,endDate(e),[...new Set(e.artist_ids||[])].sort()])]));const reusable=signatures&&[...next].every(([id,key])=>signatures.get(id)===key);if(!reusable)cached=compute(rows);const byId=new Map(rows.map(e=>[e.id,e]));cached=cached.filter(p=>p.events.every(e=>byId.has(e.id))).map(p=>({...p,events:p.events.map(e=>byId.get(e.id))}));signatures=next;return cached;};}
