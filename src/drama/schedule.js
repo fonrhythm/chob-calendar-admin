@@ -24,10 +24,11 @@ export function generateSchedule(drama, rule) {
   for(const phase of phases){validDays(phase.weekdays);const date=new Date(`${phase.from}T00:00:00Z`);if(!/^\d{4}-\d{2}-\d{2}$/.test(phase.from||'')||!Number.isFinite(+date)||date.toISOString().slice(0,10)!==phase.from||phase.from<rule.premiere||seen.has(phase.from))throw Error('调整生效日不能早于首播日，且不能重复');seen.add(phase.from);}
   const premiereDays=phases.find(p=>p.from===rule.premiere)?.weekdays||rule.weekdays;
   if(weekly&&!premiereDays.includes(first.getUTCDay()))throw Error('首播日期必须属于选定的播出日');
+  const excluded=rule.skipDates||[];if(!Array.isArray(excluded)||excluded.length>1000||excluded.some(value=>{const d=new Date(value+'T00:00:00Z');return !/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(+d)||d.toISOString().slice(0,10)!==value}))throw Error('停更日期请填写有效的 YYYY-MM-DD 日期');const skipped=new Set(excluded);
   const dates=[];let day=new Date(+first);
   while(dates.length<totalEpisodes){if(unknown&&day>horizon)break;const key=day.toISOString().slice(0,10);let days=rule.weekdays;for(const phase of [...phases].sort((a,b)=>a.from.localeCompare(b.from)))if(key>=phase.from)days=phase.weekdays;
    const release=weekly?days.includes(day.getUTCDay()):true;
-   if(release)for(let n=0;n<episodesPerRelease&&dates.length<totalEpisodes;n++)dates.push(key);
+   if(release&&!skipped.has(key))for(let n=0;n<episodesPerRelease&&dates.length<totalEpisodes;n++)dates.push(key);
    day.setUTCDate(day.getUTCDate()+(weekly?1:intervalDays));
   }
   return dates.map((date,i)=>({id:`${drama.id}:${rule.id}:${i+1}`,dramaId:drama.id,ruleId:rule.id,episode:i+1,platformId:rule.platformId,date,time:rule.time,timezone:rule.timezone,confidence:i===0?'confirmed':'calculated',status:'scheduled'}));
