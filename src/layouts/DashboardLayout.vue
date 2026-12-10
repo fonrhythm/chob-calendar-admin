@@ -31,7 +31,8 @@ const items = computed(() => [
     : []),
   ...(auth.userProfile?.role === "admin"
     ? [
-        { path: "/submissions", label: "活动投稿审核" },
+        { path: "/submissions", label: "活动投稿" },
+        { path: "/drama-submissions", label: "剧集投稿与纠错" },
         { path: "/submission-events", label: "投稿活动管理" },
         { path: "/drama", label: "剧集管理" },
         { path: "/analytics", label: "数据统计与分析" },
@@ -52,16 +53,14 @@ watch(
 );
 const groups = computed(() =>
   [
-    { label: "活动", path: "/events", paths: ["/events", "/import", "/tasks", "/events/diagnostics", "/events/duplicates", "/events/ignored", "/events/trash"] },
-    { label: "剧集", path: "/drama", paths: ["/drama"] },
+    { label: "内容管理", path: "/events", paths: ["/events", "/import", "/tasks", "/events/diagnostics", "/events/duplicates", "/events/ignored", "/events/trash", "/drama"] },
+    { label: "投稿与纠错", path: "/submissions", paths: ["/submissions","/submission-events","/drama-submissions","/community"] },
     { label: "资料库", path: "/artists", paths: ["/artists"] },
     {
-      label: "审核与数据",
+      label: "消息与数据",
       path: "/submissions",
       paths: [
-        "/submissions",
-        "/submission-events",
-        "/community",
+
         "/announcements",
         "/analytics",
       ],
@@ -81,6 +80,8 @@ const groups = computed(() =>
 const currentGroup = computed(() =>
   groups.value.find((g) => g.paths.includes(route.path)),
 );
+const secondaryLinks=computed(()=>currentGroup.value?.label==='内容管理'?currentGroup.value.links.filter(i=>['/events','/drama'].includes(i.path)).map(i=>({...i,label:i.path==='/events'?'活动':'剧集'})):currentGroup.value?.label==='投稿与纠错'?currentGroup.value.links.filter(i=>i.path!=='/submission-events'):currentGroup.value?.links||[]);
+const detailLinks=computed(()=>currentGroup.value?.label==='内容管理'&&route.path!=='/drama'?currentGroup.value.links.filter(i=>i.path!=='/drama'):currentGroup.value?.label==='投稿与纠错'&&['/submissions','/submission-events'].includes(route.path)?currentGroup.value.links.filter(i=>['/submissions','/submission-events'].includes(i.path)):[]);
 const menuButton = ref(null);
 function closeMenu() {
   open.value = false;
@@ -155,7 +156,7 @@ async function logout() {
       <span>{{ currentGroup.label }}</span>
       <nav aria-label="当前分类">
         <router-link
-          v-for="item in currentGroup.links"
+          v-for="item in secondaryLinks"
           :key="item.path"
           :to="item.path"
           :aria-current="route.path === item.path ? 'page' : undefined"
@@ -163,6 +164,7 @@ async function logout() {
         >
       </nav>
     </div>
+<nav v-if="detailLinks.length" class="studio-subnav" aria-label="内容工作区"><router-link v-for="item in detailLinks" :key="item.path" :to="item.path" :aria-current="route.path===item.path?'page':undefined">{{item.label}}</router-link></nav>
     <main id="workspace" class="studio-main" tabindex="-1">
       <SubmissionReminder
         v-if="auth.userProfile?.role === 'admin'"

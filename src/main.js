@@ -10,3 +10,5 @@ app.use(createPinia())
 app.use(router)
 
 app.mount('#app')
+
+import './theme-appearance.css'
