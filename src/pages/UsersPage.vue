@@ -1,88 +1,37 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
-import { supabase } from '@/config/supabase';
-
-const accounts = ref([]);
-const loading = ref(false);
-const busyId = ref('');
-const error = ref('');
-const message = ref('');
-const statusLabels = {
-  pending: '待审核',
-  approved: '已通过',
-  rejected: '未通过',
-  revoked: '已撤销',
-};
-const search=ref(''),roleFilter=ref('');
-const roles={admin:'管理员',official_account:'官方账号',company_staff:'公司员工',collaborator_fan:'粉丝协作者'};
-const drafts=ref({});
-const visible=computed(()=>accounts.value.filter(a=>(!roleFilter.value||a.role===roleFilter.value)&&[a.email,a.nickname].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())));
-async function changeRole(account){const role=drafts.value[account.id];if(!role||role===account.role||busyId.value)return;if(!confirm(`将 ${account.email} 从${roles[account.role]}改为${roles[role]}？身份修改不会自动批准后台访问。`))return;busyId.value=account.id;error.value='';try{const {error:problem}=await supabase.rpc('chob_admin_set_identity',{target_user_id:account.id,new_role:role,expected_role:account.role});if(problem)throw problem;await load();message.value='身份已更新';}catch(e){error.value=e.message}finally{busyId.value=''}}
-const pendingCount = computed(() => visible.value.filter((account) => account.backend_review_status === 'pending').length);
-
-async function load() {
-  loading.value = true;
-  error.value = '';
-  const { data, error: problem } = await supabase.from('users')
-    .select('id,email,nickname,role,email_verified,is_active,backend_approved,backend_review_status,backend_access_requested')
-    .order('email');
-  if (problem) error.value = problem.code === '42703' || problem.code === 'PGRST204'
-    ? '请先在 Supabase 执行 018_backend_access_approval.sql。'
-    : problem.message;
-  else accounts.value = data || [];
-  loading.value = false;
-}
-async function review(account, decision) {
-  if (busyId.value) return;
-  if (decision !== 'approved' && !window.confirm(`确定${decision === 'rejected' ? '拒绝' : '撤销'} ${account.email} 的后台访问权限？`)) return;
-  busyId.value = account.id;
-  error.value = '';
-  message.value = '';
-  try {
-    const { error: problem } = await supabase.rpc('chob_review_backend_user', {
-      target_user_id: account.id,
-      decision,
-    });
-    if (problem) throw problem;
-    message.value = `已${decision === 'approved' ? '批准' : decision === 'rejected' ? '拒绝' : '撤销'} ${account.email} 的后台访问。`;
-    await load();
-  } catch (problem) {
-    error.value = problem.code === 'PGRST202'
-      ? '请先在 Supabase 执行 018_backend_access_approval.sql。'
-      : problem.message;
-  } finally {
-    busyId.value = '';
-  }
-}
+import {computed,nextTick,onMounted,ref} from 'vue';
+import {supabase} from '@/config/supabase';
+import {useAuthStore} from '@/stores/authStore';
+import {roles,isBackendAccount,isPending,memberSection,roleDescription} from '@/lib/backendMembers';
+const auth=useAuthStore(),accounts=ref([]),loading=ref(false),busy=ref(false),error=ref(''),message=ref('');
+const section=ref('members'),search=ref(''),roleFilter=ref(''),selected=ref(null),draftRole=ref(''),decision=ref(''),confirmed=ref(false),panelError=ref(''),closeButton=ref(null);let opener;
+const tabs=[{key:'members',label:'后台成员'},{key:'requests',label:'访问申请'},{key:'history',label:'历史记录'}];
+const backend=computed(()=>accounts.value.filter(isBackendAccount));
+const counts=computed(()=>Object.fromEntries(tabs.map(t=>[t.key,backend.value.filter(a=>memberSection(a)===t.key).length])));
+const visible=computed(()=>backend.value.filter(a=>memberSection(a)===section.value&&(!roleFilter.value||a.role===roleFilter.value)&&[a.email,a.nickname].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())));
+const own=computed(()=>selected.value?.id===auth.user?.id);
+const eligible=computed(()=>selected.value?.email_verified===true&&selected.value?.is_active===true);
+const changesRole=computed(()=>decision.value==='identity'&&draftRole.value!==selected.value?.role);
+const confirmationText=computed(()=>decision.value==='identity'?`身份：${roles[selected.value?.role]} → ${roles[draftRole.value]}`:decision.value==='approved'?'批准此账号访问管理后台':decision.value==='rejected'?'拒绝此次后台访问申请':'撤销此账号的后台访问权限');
+async function load(){loading.value=true;error.value='';try{const {data,error:problem}=await supabase.from('users').select('id,email,nickname,role,email_verified,is_active,backend_approved,backend_review_status,backend_access_requested').or('backend_access_requested.eq.true,backend_approved.eq.true,role.eq.admin').order('email');if(problem)throw problem;accounts.value=data||[];}catch(e){error.value=e.message;}finally{loading.value=false;}}
+async function open(account,event){opener=event?.currentTarget;selected.value={...account};draftRole.value=account.role;decision.value='';confirmed.value=false;panelError.value='';await nextTick();closeButton.value?.focus();}
+function trapFocus(event){const controls=[...event.currentTarget.querySelectorAll('button,input,select,a[href]')].filter(el=>!el.disabled&&el.offsetParent!==null);const first=controls[0],last=controls.at(-1);if(event.shiftKey&&event.target===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&event.target===last){event.preventDefault();first?.focus();}}
+function close(){if(busy.value)return;selected.value=null;opener?.focus();}
+function prepare(action){decision.value=action;confirmed.value=false;panelError.value='';}
+async function save(){if(busy.value||!confirmed.value||!selected.value||own.value)return;const account=selected.value;if(!isBackendAccount(account)||!decision.value)return;if(decision.value==='identity'&&!changesRole.value)return;if(decision.value==='approved'&&(!isPending(account)&&!['rejected','revoked'].includes(account.backend_review_status)||!eligible.value))return;busy.value=true;panelError.value='';try{const args=decision.value==='identity'?{target_user_id:account.id,new_role:draftRole.value,expected_role:account.role}:{target_user_id:account.id,decision:decision.value};const {error:problem}=await supabase.rpc(decision.value==='identity'?'chob_admin_set_identity':'chob_review_backend_user',args);if(problem)throw problem;message.value=`已更新 ${account.email} 的${decision.value==='identity'?'身份':'后台访问状态'}。`;selected.value=null;await load();opener?.focus();}catch(e){panelError.value=e.message;}finally{busy.value=false;}}
 onMounted(load);
 </script>
-
 <template>
-  <section class="space-y-5">
-    <header class="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-2xl font-bold">后台成员</h1>
-        <p class="text-gray-500 mt-1">管理账号身份及后台访问，二者分别设置。待审核 {{ pendingCount }} 人。</p>
-      </div>
-      <button class="btn-secondary" :disabled="loading" @click="load">刷新</button>
-    </header>
-    <p v-if="error" role="alert" class="bg-red-50 text-red-700 rounded-lg p-3">{{ error }}</p>
-    <p v-if="message" role="status" class="bg-green-50 text-green-800 rounded-lg p-3">{{ message }}</p>
-    <div class="flex flex-wrap gap-3"><input v-model="search" class="input-field" placeholder="搜索邮箱或昵称"><select v-model="roleFilter" class="input-field"><option value="">全部身份</option><option v-for="(label,key) in roles" :key="key" :value="key">{{label}}</option></select></div><p v-if="loading">正在读取账号…</p>
-    <div v-else class="space-y-3">
-      <article v-for="account in visible" :key="account.id" class="bg-white rounded-xl border p-4 flex flex-wrap justify-between gap-3">
-        <div>
-          <h2 class="font-semibold break-all">{{ account.email }}</h2>
-          <p class="text-sm text-gray-500">{{ account.nickname || '未填写昵称' }} · {{ statusLabels[account.backend_review_status] || '待审核' }} · {{roles[account.role]||account.role}} · {{ account.email_verified ? '邮箱已验证' : '邮箱未验证' }}</p>
-        </div>
-        <div class="flex flex-wrap gap-2 items-center"><select :value="drafts[account.id]||account.role" @change="drafts[account.id]=$event.target.value" class="input-field" :aria-label="'调整 '+account.email+' 身份'"><option v-for="(label,key) in roles" :key="key" :value="key">{{label}}</option></select><button class="btn-secondary" :disabled="!!busyId||!drafts[account.id]||drafts[account.id]===account.role" @click="changeRole(account)">保存身份</button>
-          <button v-if="!account.backend_approved" class="btn-primary" :disabled="!!busyId" @click="review(account, 'approved')">批准后台访问</button>
-          <button v-if="account.backend_review_status === 'pending'" class="btn-secondary" :disabled="!!busyId" @click="review(account, 'rejected')">拒绝</button>
-          <button v-if="account.backend_approved" class="btn-secondary text-red-700" :disabled="!!busyId" @click="review(account, 'revoked')">撤销权限</button>
-        </div>
-      </article>
-      <p v-if="!visible.length" class="text-gray-500">暂无匹配账号。</p>
-    </div>
-    <p class="text-sm text-gray-500">管理员拥有管理权限；获批粉丝协作者可处理活动、事项及资料库页面。官方账号和公司员工当前仅保留身份，编辑范围尚未开放。修改自己或移除最后一位有效管理员会被拒绝。</p>
-  </section>
+<section class="member-studio">
+<header class="member-masthead"><div><p class="member-eyebrow">SYSTEM / ACCESS</p><h1>后台成员 <span>Team & access.</span></h1><p class="member-intro">安排协作身份，谨慎授予访问权限。</p></div><button class="member-button" :disabled="loading" @click="load">刷新列表</button></header>
+<div class="member-boundary"><span>后台工作区</span><p>这里只显示后台成员与访问申请。普通用户资料请到 <RouterLink to="/members">用户管理 ↗</RouterLink> 查看。</p></div>
+<nav class="member-tabs" aria-label="后台成员分类"><button v-for="tab in tabs" :key="tab.key" :aria-pressed="section===tab.key" :class="{active:section===tab.key}" @click="section=tab.key">{{tab.label}} <small>{{counts[tab.key]}}</small></button></nav>
+<div class="member-tools"><label><span>查找成员</span><input v-model="search" placeholder="邮箱或昵称" type="search"></label><label><span>身份筛选</span><select v-model="roleFilter"><option value="">全部身份</option><option v-for="(label,key) in roles" :key="key" :value="key">{{label}}</option></select></label></div>
+<p v-if="error" class="member-error" role="alert">{{error}}</p><p v-if="message" class="member-success" role="status">{{message}}</p><p v-if="loading" class="member-empty" role="status">正在读取后台成员…</p>
+<div v-else class="member-list"><div class="member-table-head"><span>成员</span><span>身份 / 访问状态</span><span>管理</span></div><article v-for="account in visible" :key="account.id" class="member-row"><div class="member-person"><span class="member-monogram" aria-hidden="true">{{(account.nickname||account.email||'?').slice(0,1).toUpperCase()}}</span><div><h2>{{account.nickname||'未填写昵称'}} <small v-if="account.id===auth.user?.id">你</small></h2><p>{{account.email}}</p></div></div><div class="member-status"><span class="member-role">{{roles[account.role]||account.role}}</span><p>{{account.role==='admin'||account.backend_approved?'可访问后台':isPending(account)?'申请待审核':account.backend_review_status==='rejected'?'申请未通过':'访问已撤销'}}</p><small v-if="!account.email_verified||!account.is_active">{{!account.email_verified?'邮箱未验证':''}} {{!account.is_active?'账号已停用':''}}</small></div><button class="member-manage" @click="open(account,$event)">查看与管理 ↗</button></article><div v-if="!visible.length" class="member-empty"><h2>{{search||roleFilter?'没有匹配的成员':section==='requests'?'暂无待审核申请':'暂无记录'}}</h2><p>普通用户不会出现在此列表中。</p></div></div>
+<Teleport to="body"><div v-if="selected" class="member-overlay" @keydown.esc="close"><section class="member-panel" role="dialog" aria-modal="true" aria-labelledby="member-title" tabindex="-1" @keydown.tab="trapFocus"><header><p class="member-eyebrow">TEAM / MEMBER DETAILS</p><button ref="closeButton" class="member-button" :disabled="busy" @click="close">关闭 ×</button></header><h2 id="member-title">{{selected.nickname||'成员详情'}}</h2><p class="member-email">{{selected.email}}</p><dl><div><dt>当前身份</dt><dd>{{roles[selected.role]}}</dd></div><div><dt>后台访问</dt><dd>{{selected.role==='admin'||selected.backend_approved?'已获准访问':'未获准访问'}}</dd></div></dl><p v-if="own" class="member-note">这是你自己的账号，此处仅可查看，不能修改自身身份或访问权限。</p><template v-else><section class="member-edit-section"><h3>身份设置</h3><label>选择身份<select v-model="draftRole" :disabled="busy" @change="decision='';confirmed=false"><option v-for="(label,key) in roles" :key="key" :value="key">{{label}}</option></select></label><p>{{roleDescription[draftRole]}}</p><button class="member-button" :disabled="busy||draftRole===selected.role" @click="prepare('identity')">检查身份变更</button></section><section v-if="selected.role!=='admin'" class="member-edit-section"><h3>后台访问</h3><p>身份变更不会自动批准后台访问。普通用户的收藏和投稿不受此处设置影响。</p><p v-if="!eligible" class="member-note">需启用账号并完成邮箱验证后，才能批准访问。</p><div class="member-access-actions"><button v-if="!selected.backend_approved" class="member-button" :disabled="busy||!eligible" @click="prepare('approved')">审核批准访问</button><button v-if="isPending(selected)" class="member-button" :disabled="busy" @click="prepare('rejected')">审核拒绝申请</button><button v-if="selected.backend_approved" class="member-button member-danger" :disabled="busy" @click="prepare('revoked')">撤销后台访问</button></div></section><section v-if="decision" class="member-confirm" aria-live="polite"><h3>确认本次变更</h3><p class="member-email">{{selected.email}}</p><strong>{{confirmationText}}</strong><label><input v-model="confirmed" type="checkbox" :disabled="busy">我已核对账号及变更内容</label><div class="member-access-actions"><button class="member-button" :disabled="busy" @click="decision='';confirmed=false">取消变更</button><button class="member-button member-primary" :disabled="busy||!confirmed" @click="save">{{busy?'正在保存…':'确认并保存'}}</button></div></section></template><p v-if="panelError" class="member-error" role="alert">{{panelError}}</p></section></div></Teleport>
+</section>
 </template>
+<style>
+.member-studio{--member-muted:#827d76;--member-line:#e4e1da;--member-ink:#272724;color:var(--member-ink)}.member-masthead{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:30px 0 38px}.member-eyebrow{font-size:10px;letter-spacing:3px;color:#8b8e92;margin:0 0 20px}.member-masthead h1{font-size:32px;font-weight:600;letter-spacing:-1px;margin:0}.member-masthead h1 span{font:normal 43px Georgia,serif;color:#a09a91;margin-left:18px;letter-spacing:-1px}.member-intro{font-size:14px;color:var(--member-muted);margin:15px 0 0}.member-boundary{display:flex;gap:20px;align-items:center;border-top:1px solid var(--member-line);border-bottom:1px solid var(--member-line);padding:17px 0;font-size:13px}.member-boundary>span{flex-shrink:0;letter-spacing:1px}.member-boundary p{margin:0;color:var(--member-muted)}.member-boundary a{color:inherit;text-decoration:underline;text-underline-offset:4px}.member-tabs{display:flex;gap:30px;border-bottom:1px solid var(--member-line);margin-top:24px}.member-tabs button{border:0;background:transparent;padding:15px 0;color:var(--member-muted);border-bottom:2px solid transparent;border-radius:0}.member-tabs button.active{color:var(--member-ink);border-bottom-color:currentColor;font-weight:500}.member-tabs small{font-size:11px;margin-left:7px}.member-tools{display:grid;grid-template-columns:minmax(200px,380px) 190px;gap:18px;margin:26px 0}.member-tools label,.member-edit-section label{display:grid;gap:9px;font-size:12px;color:var(--member-muted)}.member-tools input,.member-tools select,.member-edit-section select{width:100%;box-sizing:border-box;border:1px solid var(--member-line);background:transparent;border-radius:4px;padding:11px 13px;font:inherit;color:inherit;min-height:44px}.member-table-head,.member-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(160px,1fr) 130px;gap:24px;align-items:center}.member-table-head{padding:16px 0;font-size:11px;color:var(--member-muted);border-bottom:1px solid var(--member-line)}.member-row{padding:24px 0;border-bottom:1px solid var(--member-line)}.member-person{display:flex;align-items:center;gap:16px;min-width:0}.member-person>div{min-width:0}.member-monogram{display:grid;place-items:center;width:38px;height:38px;flex-shrink:0;border:1px solid var(--member-line);border-radius:50%;font:19px Georgia,serif;color:var(--member-muted)}.member-person h2{font-size:14px;font-weight:500;margin:0 0 7px}.member-person h2 small{margin-left:7px;font-size:10px;color:var(--member-muted)}.member-person p{margin:0;font-size:12px;overflow-wrap:anywhere;color:var(--member-muted)}.member-role{font-size:12px}.member-status p,.member-status small{font-size:11px;color:var(--member-muted);margin:6px 0 0}.member-manage{justify-self:end;font-size:12px;border:0;background:transparent;text-decoration:underline;text-underline-offset:5px;padding:12px 0;color:inherit}.member-button{border:1px solid #d9d6cf;border-radius:30px;background:transparent;padding:10px 18px;min-height:42px;font:inherit;font-size:12px;color:inherit;cursor:pointer}.member-button:disabled{opacity:.4;cursor:not-allowed}.member-empty{padding:55px 0;text-align:center;color:var(--member-muted)}.member-empty h2{font:24px Georgia,serif}.member-empty p{font-size:13px}.member-overlay{position:fixed;inset:0;z-index:1000;background:#17171766;display:flex;justify-content:flex-end}.member-panel{background:#fff;color:#272724;width:530px;max-width:100%;height:100%;overflow-y:auto;padding:30px;box-sizing:border-box;box-shadow:-10px 0 50px #0001}.member-panel>header{display:flex;align-items:center;justify-content:space-between}.member-panel .member-eyebrow{margin:0}.member-panel h2{font-size:25px;font-weight:500;margin:32px 0 9px}.member-email{font-size:13px;overflow-wrap:anywhere;color:#77736d}.member-panel dl{border-top:1px solid #e4e1da;border-bottom:1px solid #e4e1da;margin:25px 0}.member-panel dl>div{display:flex;justify-content:space-between;padding:13px 0;font-size:13px}.member-panel dt{color:#827d76}.member-panel dd{margin:0}.member-edit-section{padding:15px 0 24px;border-bottom:1px solid #e4e1da}.member-panel h3{font-size:14px;font-weight:600}.member-edit-section p,.member-note{font-size:12px;line-height:1.8;color:#827d76}.member-access-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}.member-danger{color:#995447;border-color:#d7b9b2}.member-confirm{margin-top:25px;padding:20px;background:#f7f6f2;border:1px solid #d9d6cf;border-radius:6px}.member-confirm strong{font-size:14px;line-height:1.8}.member-confirm label{display:flex;align-items:center;gap:10px;margin:18px 0;font-size:12px}.member-confirm input{width:17px;height:17px}.member-primary{background:#272724;color:white;border-color:#272724}.member-error{color:#9b4236;font-size:13px;padding:15px 0}.member-success{font-size:13px;color:#476344;padding:15px 0}.member-studio :focus-visible,.member-panel :focus-visible{outline:2px solid #587daa;outline-offset:3px}@media(max-width:700px){.member-masthead{align-items:flex-start}.member-masthead h1 span{display:block;font-size:32px;margin:8px 0 0}.member-boundary{align-items:flex-start;flex-direction:column;gap:8px}.member-tools{grid-template-columns:1fr}.member-table-head{display:none}.member-row{grid-template-columns:minmax(0,1fr) auto;gap:15px}.member-status{grid-column:1}.member-manage{grid-column:2;grid-row:1/3}.member-tabs{gap:20px}.member-panel{padding:24px}}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .member-studio{--member-ink:#e8e5df;--member-muted:#b4afa7;--member-line:#44433f}:root:not([data-theme=light]) .member-panel{background:#1d1f22;color:#e8e5df}:root:not([data-theme=light]) .member-confirm{background:#282a2d}:root:not([data-theme=light]) .member-panel p,:root:not([data-theme=light]) .member-panel dt{color:#b4afa7}}[data-theme=dark] .member-studio{--member-ink:#e8e5df;--member-muted:#b4afa7;--member-line:#44433f}[data-theme=dark] .member-panel{background:#1d1f22;color:#e8e5df}[data-theme=dark] .member-confirm{background:#282a2d}
+</style>
