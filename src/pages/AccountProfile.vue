@@ -12,7 +12,7 @@ const roles = {
 const isAdmin = computed(() => auth.userProfile?.role === 'admin');
 const access = computed(() => {
   if (isAdmin.value) return '可审核用户并管理后台内容。';
-  if (auth.userProfile?.role === 'collaborator_fan') return '可管理活动和参与事项；用户审核、艺人资料及消息核实由管理员负责。';
+  if (auth.userProfile?.role === 'collaborator_fan') return '可管理活动和参与事项；资料库页面可查看和筛选；资料写入、用户审核及消息核实由管理员负责。';
   return '此角色的内容管理范围尚未开放，请联系管理员。';
 });
 const copied = ref(false);

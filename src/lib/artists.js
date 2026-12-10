@@ -29,20 +29,8 @@ export function artistPayload(row) {
       : splitValues(row.aliases),
   };
 }
-export function searchArtist(artist, query) {
-  const needle = normalize(query);
-  if (!needle) return true;
-  const words = [artist.name, artist.full_name, artist.base_name, artist.en_name, ...(artist.aliases || [])].filter(
-    Boolean,
-  );
-  return words.some(
-    (word) =>
-      normalize(word).includes(needle) ||
-      normalize(pinyin(word, { toneType: 'none' }))
-        .replace(/ /g, '')
-        .includes(needle.replace(/ /g, '')),
-  );
-}
+export function artistSearchScore(artist,query){const needle=normalize(query);if(!needle)return 0;const words=[artist.name,artist.full_name,artist.base_name,artist.en_name,...(artist.aliases||[])].filter(Boolean).map(normalize);if(words.includes(needle))return 0;if(words.some(w=>w.startsWith(needle)))return 1;if(words.some(w=>w.includes(needle)))return 2;if(/[\u3400-\u9fff]/.test(words.join(' '))&&words.some(w=>/[\u3400-\u9fff]/.test(w)&&normalize(pinyin(w,{toneType:'none'})).replace(/ /g,'').includes(needle.replace(/ /g,''))))return 3;return -1;}
+export function searchArtist(artist,query){return artistSearchScore(artist,query)>=0;}
 // RFC-style quoted fields, embedded newlines, UTF-8 BOM, and CRLF.
 export function parseCsv(text) {
   text = text.replace(/^\uFEFF/, '');

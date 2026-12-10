@@ -184,7 +184,7 @@ function editArtist(a = null) {
 function editPair(c = null) {
   error.value = '';
   editing.value = c;
-  form.value = c ? { ...c } : { cp_name: '', artist_1_id: '', artist_2_id: '' };
+  form.value = c ? { ...c, aliases: (c.aliases||[]).join('; ') } : { cp_name: '', aliases:'', artist_1_id: '', artist_2_id: '' };
   cpSearchQuery.value = '';
   showCpArtistDropdown.value = { artist_1_id: false, artist_2_id: false };
   modal.value = 'cp';
@@ -219,7 +219,7 @@ function saveArtist() {
 function savePair() {
   return action(() =>
     rpc('chob_save_cp', {
-      payload: form.value,
+      payload: {...form.value, aliases: String(form.value.aliases||'').split(/[;；,，、\n]+/).map(x=>x.trim()).filter(Boolean)},
       record_id: editing.value?.id || null,
       expected_updated_at: editing.value?.updated_at || null,
     }),
@@ -468,7 +468,7 @@ onMounted(load);
           tab === 'artists'
             ? '搜索名字、显示名称、别名或拼音'
             : tab === 'cp'
-              ? '搜索CP名称或配对成员'
+              ? '搜索CP名称、别名或配对成员'
               : '搜索组合名称、别名或成员'
         "
       />
@@ -867,6 +867,7 @@ onMounted(load);
             class="input-field mt-1"
         /></label>
 
+        <label class="block">别名 / 昵称<input v-model="form.aliases" class="input-field mt-1" maxlength="3000" placeholder="多个别名用分号分隔，例如 昵称一; 昵称二"/></label>
         <label
           v-for="field in ['artist_1_id', 'artist_2_id']"
           :key="field"

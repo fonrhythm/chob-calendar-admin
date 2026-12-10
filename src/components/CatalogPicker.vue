@@ -1,7 +1,7 @@
 <script setup>
 import { normalizeSearch } from '../lib/artistFilters';
 import { computed, ref } from 'vue';
-import { searchArtist } from '../lib/artists';
+import { searchArtist, artistSearchScore } from '../lib/artists';
 const props = defineProps({
     catalog: { type: Array, default: () => [] },
     modelValue: { type: Array, default: () => [] },
@@ -18,7 +18,7 @@ const candidates = computed(() =>
         (searchArtist(a, query.value) ||
           normalizeSearch(a.company).includes(normalizeSearch(query.value))),
     )
-    .slice(0, 50),
+    .sort((a,b)=>{const rank=x=>artistSearchScore(x,query.value);return (rank(a)<0?4:rank(a))-(rank(b)<0?4:rank(b))||label(a).localeCompare(label(b))}).slice(0, 50),
 );
 const label = (a) => a?.en_name?.trim() || a?.name || '';
 function closeLater() {
