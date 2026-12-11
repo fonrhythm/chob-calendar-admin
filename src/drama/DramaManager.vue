@@ -1,4 +1,7 @@
 <script setup>
+import {useAuthStore} from '@/stores/authStore';
+const actor=useAuthStore();
+
 import {collectAirings} from "./airings.js";
 import {dramaCategoryStyle} from './categoryColors.js';
 import DramaBulkImport from './DramaBulkImport.vue';
@@ -51,7 +54,7 @@ async function imported(){if(props.repository)await reloadRemote();}
 const filtered=computed(()=>db.value.dramas.filter(d=>(!listCompany.value||d.productionCompany===listCompany.value)&&(!listType.value||d.types.includes(listType.value))&&(!listProduction.value||d.production===listProduction.value)&&(!listBroadcast.value||(listBroadcast.value==='未定档'?!d.rules.some(r=>r.premiere):status(d)===listBroadcast.value))).filter(d=>[d.titleZh,d.titleEn,d.titleTh,d.productionCompany,...d.cast.map(c=>c.name),...d.types].join(' ').toLowerCase().includes(search.value.toLowerCase())));
 const page=ref(1),selection=ref([]);const pages=computed(()=>Math.max(1,Math.ceil(filtered.value.length/30)));const pageRows=computed(()=>filtered.value.slice((page.value-1)*30,page.value*30));watch(filtered,()=>{page.value=Math.min(page.value,pages.value);selection.value=selection.value.filter(id=>filtered.value.some(d=>d.id===id));});
 async function removeDraft(draft){if(busy.value||!window.confirm('确认删除草稿“'+(title(draft)||'未命名草稿')+'”？此操作只删除草稿。'))return;busy.value=true;try{if(props.repository){await props.repository.deleteDraft(draft.id);await reloadRemote();}else db.value.drafts=(db.value.drafts||[]).filter(d=>d.id!==draft.id);}catch(e){storageError.value=e.message;}finally{busy.value=false;}}
-async function archiveRows(ids){if(!ids.length||busy.value||!window.confirm('确认删除所选 '+ids.length+' 部剧集？资料将归档保留，不再展示。'))return;busy.value=true;try{if(props.repository){await props.repository.archive(ids);await reloadRemote();}else db.value.dramas=db.value.dramas.filter(d=>!ids.includes(d.id));selection.value=[];}catch(e){storageError.value=e.message;}finally{busy.value=false;}}
+async function archiveRows(ids){if(actor.userProfile?.role!=='admin'&&ids.some(id=>db.value.dramas.find(d=>d.id===id)?._owner!==actor.user?.id)){storageError.value='不能删除公共剧集，请只选择自己创建的剧集。';return;}if(!ids.length||busy.value||!window.confirm('确认删除所选 '+ids.length+' 部剧集？资料将归档保留，不再展示。'))return;busy.value=true;try{if(props.repository){await props.repository.archive(ids);await reloadRemote();}else db.value.dramas=db.value.dramas.filter(d=>!ids.includes(d.id));selection.value=[];}catch(e){storageError.value=e.message;}finally{busy.value=false;}}
 const airingResult=computed(()=>collectAirings(db.value.dramas,db.value.changes));
 const slots=computed(()=>airingResult.value.slots);
 const days=computed(()=>{if(!month.value)return [];const start=new Date(month.value+'-01T00:00:00Z');const count=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,0)).getUTCDate();return [...Array((start.getUTCDay()+6)%7).fill(null),...Array.from({length:count},(_,i)=>`${month.value}-${String(i+1).padStart(2,'0')}`)];});

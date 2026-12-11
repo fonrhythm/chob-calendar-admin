@@ -5,15 +5,17 @@ import { useAuthStore } from '@/stores/authStore';
 const auth = useAuthStore();
 const roles = {
   admin: '管理员',
-  official_account: '官方账号',
-  company_staff: '公司员工',
-  collaborator_fan: '粉丝协作者',
+  official_account: '合作伙伴',
+  company_staff: '伙伴成员',
+  collaborator_fan: '协作编辑',
 };
 const isAdmin = computed(() => auth.userProfile?.role === 'admin');
 const access = computed(() => {
   if (isAdmin.value) return '可审核用户并管理后台内容。';
   if (auth.userProfile?.role === 'collaborator_fan') return '可管理活动和参与事项；资料库页面可查看和筛选；资料写入、用户审核及消息核实由管理员负责。';
-  return '此角色的内容管理范围尚未开放，请联系管理员。';
+  if(auth.userProfile?.role==='official_account') return '可邀请并管理自己名下的伙伴成员，以及自己和团队创建的内容；公共内容仅可查看。';
+  if(auth.userProfile?.role==='company_staff') return '可管理自己创建的内容，公共内容仅可查看，不能新增或查看其他成员。';
+  return '暂无后台权限。';
 });
 const copied = ref(false);
 async function copyRegistrationLink() {

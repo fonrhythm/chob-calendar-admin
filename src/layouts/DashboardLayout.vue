@@ -1,4 +1,5 @@
 <script setup>
+import {canEdit,canReview,canInvite} from '@/lib/access';
 import SubmissionReminder from "@/components/SubmissionReminder.vue";
 import { computed, ref, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
@@ -9,16 +10,16 @@ const auth = useAuthStore(),
   open = ref(false);
 const roles = {
   admin: "管理员",
-  official_account: "官方账号",
-  company_staff: "经纪公司员工",
-  collaborator_fan: "粉丝协作者",
+  official_account: "合作伙伴",
+  company_staff: "伙伴成员",
+  collaborator_fan: "协作编辑",
 };
 const items = computed(() => [
   { path: "/", label: "概览" },
-  ...(["admin", "collaborator_fan"].includes(auth.userProfile?.role)
+  ...(canEdit(auth.userProfile?.role)
     ? [{ path: "/artists", label: "艺人 / CP资料库" }]
     : []),
-  ...(["admin", "collaborator_fan"].includes(auth.userProfile?.role)
+  ...(canEdit(auth.userProfile?.role)
     ? [
         { path: "/events", label: "活动管理" },
         { path: "/import", label: "批量导入" },
@@ -29,12 +30,12 @@ const items = computed(() => [
         {path:'/events/trash',label:'回收站'},
       ]
     : []),
+  ...(canEdit(auth.userProfile?.role)?[{path:'/drama',label:'剧集管理'}]:[]),
+  ...(canReview(auth.userProfile?.role)?[{path:'/submissions',label:'活动投稿'},{path:'/drama-submissions',label:'剧集投稿与纠错'}]:[]),
+  ...(canInvite(auth.userProfile?.role)?[{path:'/team',label:'邀请与我的成员'}]:[]),
   ...(auth.userProfile?.role === "admin"
     ? [
-        { path: "/submissions", label: "活动投稿" },
-        { path: "/drama-submissions", label: "剧集投稿与纠错" },
         { path: "/submission-events", label: "投稿活动管理" },
-        { path: "/drama", label: "剧集管理" },
         { path: "/analytics", label: "数据统计与分析" },
         { path: "/community", label: "消息与核实" },
         { path: "/announcements", label: "消息/公告管理" },
@@ -66,9 +67,9 @@ const groups = computed(() =>
       ],
     },
     {
-      label: "系统",
+      label: auth.userProfile?.role==='admin'?"系统":canInvite(auth.userProfile?.role)?"我的协作":"我的账号",
       path: "/profile",
-      paths: ["/logs", "/members", "/users", "/profile"],
+      paths: ["/logs", "/members", "/users", "/team", "/profile"],
     },
   ]
     .map((g) => ({
@@ -167,7 +168,7 @@ async function logout() {
 <nav v-if="detailLinks.length" class="studio-subnav" aria-label="内容工作区"><router-link v-for="item in detailLinks" :key="item.path" :to="item.path" :aria-current="route.path===item.path?'page':undefined">{{item.label}}</router-link></nav>
     <main id="workspace" class="studio-main" tabindex="-1">
       <SubmissionReminder
-        v-if="auth.userProfile?.role === 'admin'"
+        v-if="canReview(auth.userProfile?.role)"
       /><router-view :key="route.name" />
     </main>
     <footer class="studio-footer">

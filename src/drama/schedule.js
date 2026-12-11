@@ -25,13 +25,17 @@ export function generateSchedule(drama, rule) {
   const premiereDays=phases.find(p=>p.from===rule.premiere)?.weekdays||rule.weekdays;
   if(weekly&&!premiereDays.includes(first.getUTCDay()))throw Error('首播日期必须属于选定的播出日');
   const excluded=rule.skipDates||[];if(!Array.isArray(excluded)||excluded.length>1000||excluded.some(value=>{const d=new Date(value+'T00:00:00Z');return !/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(+d)||d.toISOString().slice(0,10)!==value}))throw Error('停更日期请填写有效的 YYYY-MM-DD 日期');const skipped=new Set(excluded);
+  const extras=rule.extraReleases||[];if(!Array.isArray(extras)||extras.length>100)throw Error('加播安排最多100场');const extraKeys=new Set();
+  for(const extra of extras){const date=new Date(extra.date+'T00:00:00Z');if(!/^\d{4}-\d{2}-\d{2}$/.test(extra.date||'')||!Number.isFinite(+date)||date.toISOString().slice(0,10)!==extra.date||extra.date<rule.premiere||!/^([01]\d|2[0-3]):[0-5]\d$/.test(extra.time||'')||!Number.isInteger(extra.count)||extra.count<1||extra.count>1000)throw Error('加播日期、时间或集数无效');if(skipped.has(extra.date))throw Error('同一天不能同时停播与加播，请先移除冲突日期');const key=extra.date+' '+extra.time;if(extraKeys.has(key))throw Error('同一日期和时间的加播请合并集数');extraKeys.add(key);}
   const dates=[];let day=new Date(+first);
   while(dates.length<totalEpisodes){if(unknown&&day>horizon)break;const key=day.toISOString().slice(0,10);let days=rule.weekdays;for(const phase of [...phases].sort((a,b)=>a.from.localeCompare(b.from)))if(key>=phase.from)days=phase.weekdays;
-   const release=weekly?days.includes(day.getUTCDay()):true;
-   if(release&&!skipped.has(key))for(let n=0;n<episodesPerRelease&&dates.length<totalEpisodes;n++)dates.push(key);
-   day.setUTCDate(day.getUTCDate()+(weekly?1:intervalDays));
+   const release=weekly?days.includes(day.getUTCDay()):Math.round((day-first)/86400000)%intervalDays===0;
+   const releases=[...(release&&!skipped.has(key)?[{time:rule.time,count:episodesPerRelease}]:[]),...extras.filter(e=>e.date===key)].sort((a,b)=>a.time.localeCompare(b.time));
+   for(const batch of releases){if(batch.date){if(!unknown&&dates.length+batch.count>totalEpisodes)throw Error('加播集数超过剩余正片集数');extraKeys.delete(key+' '+batch.time);}for(let n=0;n<batch.count&&dates.length<totalEpisodes;n++)dates.push({date:key,time:batch.time});}
+   day.setUTCDate(day.getUTCDate()+(!weekly&&!extras.length?intervalDays:1));
   }
-  return dates.map((date,i)=>({id:`${drama.id}:${rule.id}:${i+1}`,dramaId:drama.id,ruleId:rule.id,episode:i+1,platformId:rule.platformId,date,time:rule.time,timezone:rule.timezone,confidence:i===0?'confirmed':'calculated',status:'scheduled'}));
+  if(!unknown&&extraKeys.size)throw Error('加播日期晚于本规则完结日期，请调整安排');
+  return dates.map(({date,time},i)=>({id:`${drama.id}:${rule.id}:${i+1}`,dramaId:drama.id,ruleId:rule.id,episode:i+1,platformId:rule.platformId,date,time,timezone:rule.timezone,confidence:i===0?'confirmed':'calculated',status:'scheduled'}));
 }
 export function reschedule(slot, replacement, announcement) {
   if (!announcement?.id || !announcement?.content?.trim()) throw Error('请填写变动公告');

@@ -1,3 +1,4 @@
+import {canReview,canEdit,canInvite} from '@/lib/access';
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '@/stores/authStore';
 import { configurationError, recoveryPending } from '@/config/supabase';
@@ -52,16 +53,17 @@ const routes = [
     component: DashboardLayout,
     meta: { requiresAuth: true },
     children: [
+      {path:'team',name:'MyTeam',component:()=>import('@/pages/MyTeamPage.vue'),meta:{title:'邀请与我的成员',inviteAllowed:true}},
       {path:'events/diagnostics',name:'EventDiagnostics',component:EventsPage,meta:{title:'数据异常',editorAllowed:true}},
       {path:'events/trash',name:'EventTrash',component:EventsPage,meta:{title:'回收站',editorAllowed:true}},
       {path:'events/duplicates',name:'EventDuplicates',component:EventsPage,meta:{title:'相似活动',editorAllowed:true}},
       {path:'events/ignored',name:'EventIgnored',component:EventsPage,meta:{title:'已忽略',editorAllowed:true}},
 
       {path:'import',name:'EventImport',component:()=>import('@/pages/EventImportPage.vue'),meta:{title:'批量导入',editorAllowed:true}},
-      {path:'submissions',name:'Submissions',component:()=>import('@/pages/SubmissionReviewPage.vue'),meta:{title:'活动投稿审核',adminOnly:true}},
+      {path:'submissions',name:'Submissions',component:()=>import('@/pages/SubmissionReviewPage.vue'),meta:{title:'活动投稿审核',reviewerAllowed:true}},
       {path:'submission-events',name:'SubmissionEvents',component:EventsPage,meta:{title:'投稿活动管理',adminOnly:true}},
-      {path:'drama-submissions',name:'DramaSubmissions',component:()=>import('@/pages/DramaPage.vue'),props:{reviewOnly:true},meta:{title:'剧集投稿与纠错',adminOnly:true}},
-      {path:'drama',name:'Drama',component:()=>import('@/pages/DramaPage.vue'),meta:{title:'剧集管理',adminOnly:true}},
+      {path:'drama-submissions',name:'DramaSubmissions',component:()=>import('@/pages/DramaPage.vue'),props:{reviewOnly:true},meta:{title:'剧集投稿与纠错',reviewerAllowed:true}},
+      {path:'drama',name:'Drama',component:()=>import('@/pages/DramaPage.vue'),meta:{title:'剧集管理',editorAllowed:true}},
       {path:'analytics',name:'Analytics',component:()=>import('@/pages/AnalyticsPage.vue'),meta:{title:'数据统计与分析',adminOnly:true}},
       {
         path: 'community',
@@ -182,7 +184,8 @@ router.beforeEach(async (to, from, next) => {
     next({ name: 'Dashboard' });
     return;
   }
-  if (editorAllowed && !['admin', 'collaborator_fan'].includes(authStore.userProfile?.role)) {
+  if ((to.meta.reviewerAllowed&&!canReview(authStore.userProfile?.role))||(to.meta.inviteAllowed&&!canInvite(authStore.userProfile?.role))) { next({name:'Dashboard'});return; }
+  if (editorAllowed && !canEdit(authStore.userProfile?.role)) {
     next({ name: 'Dashboard' });
     return;
   }

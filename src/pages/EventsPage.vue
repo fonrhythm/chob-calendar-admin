@@ -1,4 +1,7 @@
 <script setup>
+import {useAuthStore} from '@/stores/authStore';
+import {canDelete,scopeRows} from '@/lib/access';
+const accessAuth=useAuthStore(),contentScope=ref('public'),teamIds=ref([]);onMounted(async()=>{if(accessAuth.userProfile?.role==='official_account'){const {data}=await supabase.rpc('chob_list_my_backend_team');teamIds.value=(data?.members||[]).map(m=>m.id);}});const actor=computed(()=>({...accessAuth.userProfile,id:accessAuth.user?.id}));
 import {readActionRows,patchActionWorkspace} from '@/lib/action-refresh.js';
 import EventCompareCard from '@/components/EventCompareCard.vue';import {trashRows,recoverable} from '@/lib/trash-display.js';
 const trashQuery=ref(''),trashSort=ref('deleted-desc'),trashMode=ref('recoverable');const trashCompany=ref(''),trashType=ref(''),trashArtistType=ref('');const trashLimit=ref(40);
@@ -131,6 +134,8 @@ async function saveSeries() {
   } finally { actionBusy.value = false; }
 }
 async function runAction(ids, operation) {
+  if(operation==='delete'&&ids.some(id=>!canDelete([...workspace.value.events,...deletedEvents.value].find(e=>e.id===id),actor.value))){error.value='公共内容不能删除，请只选择自己创建的内容。';return;}
+
   if (!ids.length || actionBusy.value) return;
   if(operation==='publish'){const problems=publicationIssues(ids,workspace.value.events,workspace.value.tasks);if(problems.length){publishProblems.value=problems;publishProblemsOpen.value=true;return;}}
   const label = operation === 'delete' ? '移入回收站（3天后自动清除）' : operation === 'restore' ? '恢复为草稿' : '即刻发布';
@@ -186,7 +191,7 @@ const taskList = ref('pending'), completionBusy = ref(''), currentTime = ref(Dat
 let completionTimer;
 const filtered = computed(() =>
   filterSortEvents(
-    workspace.value.events,
+    scopeRows(workspace.value.events,contentScope.value,accessAuth.user?.id,teamIds.value),
     workspace.value.artists,
     workspace.value.types,
     {
@@ -271,6 +276,8 @@ watch([search, status, company, eventType, artistType, sort], () => {
 function addSession(event){copying.value=true;editing.value=copyEvent(event);editing.value.attributes.parent_event_id=event.parent_event_id||event.attributes?.parent_event_id||event.id;modal.value=true;}
 function duplicate(event){copying.value=true;editing.value=copyEvent(event);modal.value=true;}
 function edit(event = null) {
+ if(event&&['official_account','company_staff'].includes(actor.value.role)&&event.created_by!==actor.value.id&&!(actor.value.role==='official_account'&&teamIds.value.includes(event.created_by))){error.value='此公共内容仅可查看；请从我的内容或所属成员内容中编辑。';return;}
+
   copying.value=false;
   editing.value = event;
   modal.value = true;
@@ -332,7 +339,7 @@ watch(()=>route.query.edit,()=>{if(!loading.value)openLinkedEvent();});
 onMounted(async () => { await load();await openLinkedEvent(); completionTimer = setInterval(() => { currentTime.value = Date.now(); }, 60000); });
 onUnmounted(() => clearInterval(completionTimer));
 </script>
-<template>
+<template><div class="flex gap-3 mb-6" aria-label="活动归属"><button class="btn-secondary" :class="{'btn-primary':contentScope==='public'}" @click="contentScope='public';page=1">公共活动</button><button class="btn-secondary" :class="{'btn-primary':contentScope==='mine'}" @click="contentScope='mine';page=1">我的活动</button><button v-if="['admin','official_account'].includes(actor.role)" class="btn-secondary" @click="contentScope=actor.role==='admin'?'all':'team';page=1">{{actor.role==='admin'?'全部内容':'我的团队内容'}}</button></div>
   <div class="space-y-6 events-workspace" :class="{'utility-page':utility}">
     <header class="flex flex-wrap gap-4 items-center justify-between">
       <div>
@@ -502,7 +509,7 @@ onUnmounted(() => clearInterval(completionTimer));
           <label><input type="checkbox" :checked="!!selectable.length && selectable.every(id=>selected.includes(id))" @change="toggleAll" /> 选中当前页全部</label>
           <button v-if="route.name !== 'SubmissionEvents'" class="btn-secondary" :disabled="actionBusy || selected.length < 2" @click="openSeries">归为同一系列</button>
           <button class="btn-secondary" :disabled="actionBusy || !selected.length" @click="runAction(selected, 'publish')">批量即刻发布</button>
-          <button class="btn-secondary text-red-700" :disabled="actionBusy || !selected.length" @click="runAction(selected, 'delete')">批量删除</button>
+          <button class="btn-secondary text-red-700" :disabled="actionBusy || !selected.length || selected.some(id=>!canDelete(workspace.events.find(e=>e.id===id),actor))" @click="runAction(selected, 'delete')">批量删除</button>
         </div>
         <div class="bg-white rounded-xl border overflow-x-auto">
           <table class="w-full text-left text-sm">
@@ -575,7 +582,7 @@ onUnmounted(() => clearInterval(completionTimer));
                     编辑
                   </button>
                   <button v-if="route.name !== 'SubmissionEvents'" class="btn-ghost whitespace-nowrap" @click="duplicate(event)">复制活动</button><button v-if="route.name !== 'SubmissionEvents'" class="btn-ghost whitespace-nowrap" @click="addSession(event)">新增场次</button>
-                  <button class="btn-ghost text-red-700" :disabled="actionBusy" @click="runAction([event.id], 'delete')">删除</button>
+                  <button class="btn-ghost text-red-700" :disabled="actionBusy||!canDelete(event,actor)" @click="runAction([event.id], 'delete')">删除</button>
                 </td>
               </tr>
               <tr v-if="!visible.length">

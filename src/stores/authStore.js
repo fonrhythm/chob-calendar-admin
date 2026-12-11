@@ -18,6 +18,8 @@ export const useAuthStore = defineStore('auth', () => {
     if (profileRequest && profileId === id) return profileRequest;
     profileId = id;
     const request = (async () => {
+      const claim=await supabase.rpc('chob_accept_backend_invite');
+      if(claim.error) { error.value=claim.error.message; return null; }
       const { data, error: problem } = await supabase
         .from('users')
         .select('*')
