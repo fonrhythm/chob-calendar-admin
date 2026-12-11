@@ -12,7 +12,7 @@ const roles = {
 const isAdmin = computed(() => auth.userProfile?.role === 'admin');
 const access = computed(() => {
   if (isAdmin.value) return '可审核用户并管理后台内容。';
-  if (auth.userProfile?.role === 'collaborator_fan') return '可管理活动和参与事项；资料库页面可查看和筛选；资料写入、用户审核及消息核实由管理员负责。';
+  if (auth.userProfile?.role === 'collaborator_fan') return '可修改及审核公共活动、事项和剧集；只能删除本人创建的内容。账号资料仅限本人，不能查看系统记录或其他成员。';
   if(auth.userProfile?.role==='official_account') return '可邀请并管理自己名下的伙伴成员，以及自己和团队创建的内容；公共内容仅可查看。';
   if(auth.userProfile?.role==='company_staff') return '可管理自己创建的内容，公共内容仅可查看，不能新增或查看其他成员。';
   return '暂无后台权限。';
