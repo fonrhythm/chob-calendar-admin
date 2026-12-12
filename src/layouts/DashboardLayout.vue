@@ -36,6 +36,7 @@ const items = computed(() => [
   ...(auth.userProfile?.role === "admin"
     ? [
         { path: "/submission-events", label: "投稿活动管理" },
+        {path:"/image-issues",label:"图片异常"},
         { path: "/analytics", label: "数据统计与分析" },
         { path: "/community", label: "消息与核实" },
         { path: "/announcements", label: "消息/公告管理" },
@@ -54,7 +55,7 @@ watch(
 );
 const groups = computed(() =>
   [
-    { label: "内容管理", path: "/events", paths: ["/events", "/import", "/tasks", "/events/diagnostics", "/events/duplicates", "/events/ignored", "/events/trash", "/drama"] },
+    { label: "内容管理", path: "/events", paths: ["/events", "/import", "/tasks", "/events/diagnostics", "/events/duplicates", "/events/ignored", "/events/trash", "/drama", "/image-issues"] },
     { label: "投稿与纠错", path: "/submissions", paths: ["/submissions","/submission-events","/drama-submissions","/community"] },
     { label: "资料库", path: "/artists", paths: ["/artists"] },
     {
@@ -81,8 +82,8 @@ const groups = computed(() =>
 const currentGroup = computed(() =>
   groups.value.find((g) => g.paths.includes(route.path)),
 );
-const secondaryLinks=computed(()=>currentGroup.value?.label==='内容管理'?currentGroup.value.links.filter(i=>['/events','/drama'].includes(i.path)).map(i=>({...i,label:i.path==='/events'?'活动':'剧集'})):currentGroup.value?.label==='投稿与纠错'?currentGroup.value.links.filter(i=>i.path!=='/submission-events'):currentGroup.value?.links||[]);
-const detailLinks=computed(()=>currentGroup.value?.label==='内容管理'&&route.path!=='/drama'?currentGroup.value.links.filter(i=>i.path!=='/drama'):currentGroup.value?.label==='投稿与纠错'&&['/submissions','/submission-events'].includes(route.path)?currentGroup.value.links.filter(i=>['/submissions','/submission-events'].includes(i.path)):[]);
+const secondaryLinks=computed(()=>currentGroup.value?.label==='内容管理'?currentGroup.value.links.filter(i=>['/events','/drama','/image-issues'].includes(i.path)).map(i=>({...i,label:i.path==='/events'?'活动':i.path==='/drama'?'剧集':i.label})):currentGroup.value?.label==='投稿与纠错'?currentGroup.value.links.filter(i=>i.path!=='/submission-events'):currentGroup.value?.links||[]);
+const detailLinks=computed(()=>currentGroup.value?.label==='内容管理'&&!['/drama','/image-issues'].includes(route.path)?currentGroup.value.links.filter(i=>!['/drama','/image-issues'].includes(i.path)):currentGroup.value?.label==='投稿与纠错'&&['/submissions','/submission-events'].includes(route.path)?currentGroup.value.links.filter(i=>['/submissions','/submission-events'].includes(i.path)):[]);
 const menuButton = ref(null);
 function closeMenu() {
   open.value = false;

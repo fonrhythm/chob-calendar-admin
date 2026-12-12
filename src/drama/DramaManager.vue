@@ -14,7 +14,7 @@ import DramaImageGallery from './DramaImageGallery.vue';
 import DramaImageEditor from './DramaImageEditor.vue';
 import {dramaImages,validateDramaImages} from './images.js';
 import {productionCompanyOptions} from './companies.js';
-const props=defineProps({initialTab:{type:String,default:'library'},reviewOnly:{type:Boolean,default:false},scheduleArtists:{type:Array,default:()=>[]},repository:{type:Object,default:null}});
+const props=defineProps({focusId:String,initialTab:{type:String,default:'library'},reviewOnly:{type:Boolean,default:false},scheduleArtists:{type:Array,default:()=>[]},repository:{type:Object,default:null}});
 
 import {resolvePlatformLogo,matchedPlatform,validateNewPlatform} from './platforms.js';
 const platformLogo=p=>resolvePlatformLogo(p,import.meta.env.BASE_URL);
@@ -25,7 +25,9 @@ const key='chob-drama-private-v1';
 let saved;try{saved=JSON.parse(localStorage.getItem(key));}catch{}
 const db=ref(props.repository?{dramas:[],platforms:[],events:[],changes:[],artists:[],drafts:[]}:saved?.dramas && saved?.platforms && saved?.events && saved?.changes && saved?.artists?saved:structuredClone(initialData));
 const storageError=ref('');
-let loaded=false;onMounted(async()=>{try{if(props.repository){await reloadRemote();loaded=true;return;}const response=await fetch('/__drama_test_data');if(!response.ok)throw Error('测试数据读取失败');db.value=await response.json();await Promise.resolve();loaded=true;if(new URLSearchParams(location.search).has('new'))edit();}catch(e){storageError.value=e.message;}});
+function openFocused(){if(props.focusId){const target=db.value.dramas.find(d=>d.id===props.focusId);if(target)edit(target);else storageError.value='该剧集已不存在或已归档';}}
+watch(()=>props.focusId,()=>{if(loaded)openFocused()});
+let loaded=false;onMounted(async()=>{try{if(props.repository){await reloadRemote();loaded=true;openFocused();return;}const response=await fetch('/__drama_test_data');if(!response.ok)throw Error('测试数据读取失败');db.value=await response.json();await Promise.resolve();loaded=true;if(new URLSearchParams(location.search).has('new'))edit();}catch(e){storageError.value=e.message;}});
 watch(db,async()=>{if(!loaded||props.repository)return;try{const response=await fetch('/__drama_test_data',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(db.value)});if(!response.ok)throw Error('测试数据保存失败');}catch(e){storageError.value=e.message;return;}try{localStorage.setItem(key,JSON.stringify(db.value));storageError.value='';}catch{storageError.value='无法保存到此浏览器，请导出备份。';}},{deep:true});
 const reviewReplies=ref({}),reviewFilter=ref('pending');
 const reviewRows=ref([]),reviewError=ref(''),activeReview=ref(null),scheduleEvents=ref([]);

@@ -53,6 +53,7 @@ const routes = [
     component: DashboardLayout,
     meta: { requiresAuth: true },
     children: [
+      {path:'image-issues',name:'ImageIssues',component:()=>import('@/pages/ImageIssuesPage.vue'),meta:{title:'图片异常',adminOnly:true}},
       {path:'team',name:'MyTeam',component:()=>import('@/pages/MyTeamPage.vue'),meta:{title:'邀请与我的成员',inviteAllowed:true}},
       {path:'events/diagnostics',name:'EventDiagnostics',component:EventsPage,meta:{title:'数据异常',editorAllowed:true}},
       {path:'events/trash',name:'EventTrash',component:EventsPage,meta:{title:'回收站',editorAllowed:true}},
