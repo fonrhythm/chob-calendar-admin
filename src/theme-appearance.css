@@ -1,14 +1,14 @@
 /* Pair text and surface colors; status/category colors remain distinguishable. */
-:root{--admin-bg:#fff;--admin-panel:#f6f7f9;--admin-text:#263445;--admin-muted:#59697b;--admin-line:#b2bdca;--admin-focus:#416c9f;color-scheme:light}
-:root[data-theme='dark']{--admin-bg:#1b212b;--admin-panel:#252f3d;--admin-text:#e6ebf3;--admin-muted:#b0bfd0;--admin-line:#64758b;--admin-focus:#93baff;color-scheme:dark}
-@media(prefers-color-scheme:dark){:root:not([data-theme='light']){--admin-bg:#1b212b;--admin-panel:#252f3d;--admin-text:#e6ebf3;--admin-muted:#b0bfd0;--admin-line:#64758b;--admin-focus:#93baff;color-scheme:dark}}
+:root{--admin-bg:#fff;--admin-panel:#f6f7f9;--admin-text:#263445;--admin-muted:#59697b;--admin-line:#b2bdca;--admin-focus:#416c9f;--admin-action:#1d1e1b;--admin-on-action:#fff;color-scheme:light}
+:root[data-theme='dark']{--admin-bg:#1b212b;--admin-panel:#252f3d;--admin-text:#e6ebf3;--admin-muted:#b0bfd0;--admin-line:#64758b;--admin-focus:#93baff;--admin-action:#e6ebf3;--admin-on-action:#1b212b;color-scheme:dark}
+@media(prefers-color-scheme:dark){:root:not([data-theme='light']){--admin-bg:#1b212b;--admin-panel:#252f3d;--admin-text:#e6ebf3;--admin-muted:#b0bfd0;--admin-line:#64758b;--admin-focus:#93baff;--admin-action:#e6ebf3;--admin-on-action:#1b212b;color-scheme:dark}}
 :root body,:root .admin-shell{background:var(--admin-bg);color:var(--admin-text)}
-:root .admin-shell :is(.studio-header,.studio-subnav,.studio-menu,.studio-footer,.shell,.dialog,.panel,.card,.queue>article,.publish-problem-dialog,.compare-card){background:var(--admin-bg);color:var(--admin-text);border-color:var(--admin-line)}
+:root .admin-shell :is(.studio-header,.studio-subnav,.studio-menu,.studio-footer,.shell,.dialog,.series-dialog,.panel,.card,.queue>article,.publish-problem-dialog,.compare-card){background:var(--admin-bg);color:var(--admin-text);border-color:var(--admin-line)}
 :root .admin-shell :is(input,textarea,select),:root .admin-shell .dialog.editor :is(input,textarea,select),:root .admin-shell .cast-search :is(ul,li>button,.selected-artist){background:var(--admin-panel);color:var(--admin-text);border-color:var(--admin-line);caret-color:var(--admin-text)}
 :root .admin-shell :is(input,textarea)::placeholder{color:var(--admin-muted);opacity:1}
 :root .admin-shell :is(.muted,.text-gray-500,small,.shell small,.shell .muted){color:var(--admin-muted)}
 :root .admin-shell :is(.dialog.editor .form-actions,.dialog.editor .close,.review-toast,.publish-problem-dialog footer,.draft-row){background:var(--admin-panel);color:var(--admin-text);border-color:var(--admin-line)}
-:root .admin-shell :is(.btn-secondary,.btn-ghost,.compare-card button,.editor button:not(.primary),.review-toast button,.cast-search .highlight){background:var(--admin-panel);color:var(--admin-text);border-color:var(--admin-line)}
+:root .admin-shell :is(.btn-secondary:not(.btn-primary),.btn-ghost:not(.btn-primary),.compare-card button:not(.btn-primary),.editor button:not(.primary):not(.btn-primary),.review-toast button,.cast-search .highlight){background:var(--admin-panel);color:var(--admin-text);border-color:var(--admin-line)}
 :root .admin-shell :is(.error,[role='alert'],.text-red-700){color:#b54236}
 @media(prefers-color-scheme:dark){:root:not([data-theme='light']) .admin-shell :is(.error,[role='alert'],.text-red-700){color:#ffb1aa}}
 :root[data-theme='dark'] .admin-shell :is(.error,[role='alert'],.text-red-700){color:#ffb1aa}
@@ -17,3 +17,11 @@
 .studio-subnav{overflow-x:auto}.studio-subnav>a{white-space:nowrap;margin-right:20px}
 :root .admin-shell .shell,:root .admin-shell .shell main{box-sizing:border-box;min-width:0;max-width:100%;width:100%}:root .admin-shell .shell .heading{flex-wrap:wrap;gap:18px}:root .admin-shell .shell .heading h1 em{color:var(--admin-muted)}:root .admin-shell .drama-review article>label{display:flex;flex-direction:column;gap:8px;margin:16px 0}:root .admin-shell .drama-review textarea{width:100%;max-width:680px;min-height:100px;box-sizing:border-box;padding:12px;border:1px solid var(--admin-line);border-radius:8px}:root .admin-shell .drama-review article>button{margin:8px 10px 0 0;min-height:42px}
 :root .admin-shell :is(.editor-content,.editor-toolbar){background:var(--admin-panel);color:var(--admin-text);border-color:var(--admin-line)}:root .admin-shell .editor-toolbar button{color:var(--admin-text)}
+
+/* Selected actions always pair their foreground and background, including legacy dual-class buttons. */
+:root .admin-shell .btn-primary{background:var(--admin-action)!important;color:var(--admin-on-action)!important;border-color:var(--admin-action)}
+:root .admin-shell .studio-main .shell{background:var(--admin-bg)!important;color:var(--admin-text)}
+:root .admin-shell .studio-main .shell .heading h1 em{color:var(--admin-muted)!important}
+:root .admin-shell .text-primary-600{color:var(--admin-text)!important}
+:root .admin-shell :is(.text-gray-600,.text-gray-700,.form-label){color:var(--admin-text)}
+:root .admin-shell :is(.border,.divide-y>*+*,.shell .card){border-color:var(--admin-line)!important}
