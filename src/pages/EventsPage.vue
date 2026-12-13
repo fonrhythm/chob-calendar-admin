@@ -1,7 +1,7 @@
 <script setup>
 import {useAuthStore} from '@/stores/authStore';
 import {canDelete,scopeRows} from '@/lib/access';
-const accessAuth=useAuthStore(),contentScope=ref('public'),teamIds=ref([]);onMounted(async()=>{if(accessAuth.userProfile?.role==='official_account'){const {data}=await supabase.rpc('chob_list_my_backend_team');teamIds.value=(data?.members||[]).map(m=>m.id);}});const actor=computed(()=>({...accessAuth.userProfile,id:accessAuth.user?.id}));
+const accessAuth=useAuthStore(),contentScope=ref(accessAuth.userProfile?.role==='admin'?'all':'mine'),teamIds=ref([]);onMounted(async()=>{if(accessAuth.userProfile?.role==='official_account'){const {data}=await supabase.rpc('chob_list_my_backend_team');teamIds.value=(data?.members||[]).map(m=>m.id);}});const actor=computed(()=>({...accessAuth.userProfile,id:accessAuth.user?.id}));watch(()=>accessAuth.userProfile?.role,role=>{contentScope.value=role==='admin'?'all':'mine';});
 import {readActionRows,patchActionWorkspace} from '@/lib/action-refresh.js';
 import EventCompareCard from '@/components/EventCompareCard.vue';import {trashRows,recoverable} from '@/lib/trash-display.js';
 const trashQuery=ref(''),trashSort=ref('deleted-desc'),trashMode=ref('recoverable');const trashCompany=ref(''),trashType=ref(''),trashArtistType=ref('');const trashLimit=ref(40);
@@ -339,7 +339,7 @@ watch(()=>route.query.edit,()=>{if(!loading.value)openLinkedEvent();});
 onMounted(async () => { await load();await openLinkedEvent(); completionTimer = setInterval(() => { currentTime.value = Date.now(); }, 60000); });
 onUnmounted(() => clearInterval(completionTimer));
 </script>
-<template><div class="flex gap-3 mb-6" aria-label="活动归属"><button :class="contentScope==='public'?'btn-primary':'btn-secondary'" :aria-pressed="contentScope==='public'" @click="contentScope='public';page=1">公共活动</button><button :class="contentScope==='mine'?'btn-primary':'btn-secondary'" :aria-pressed="contentScope==='mine'" @click="contentScope='mine';page=1">我的活动</button><button v-if="['admin','official_account'].includes(actor.role)" :class="['all','team'].includes(contentScope)?'btn-primary':'btn-secondary'" :aria-pressed="['all','team'].includes(contentScope)" @click="contentScope=actor.role==='admin'?'all':'team';page=1">{{actor.role==='admin'?'全部内容':'我的团队内容'}}</button></div>
+<template><div class="flex gap-3 mb-6" aria-label="活动归属"><button :class="contentScope==='public'?'btn-primary':'btn-secondary'" :aria-pressed="contentScope==='public'" @click="contentScope='public';page=1">公共活动</button><button :class="contentScope==='mine'?'btn-primary':'btn-secondary'" :aria-pressed="contentScope==='mine'" @click="contentScope='mine';page=1">我的活动</button><button v-if="['admin','official_account'].includes(actor.role)" :class="['all','team'].includes(contentScope)?'btn-primary':'btn-secondary'" :aria-pressed="['all','team'].includes(contentScope)" @click="contentScope=actor.role==='admin'?'all':'team';page=1">{{actor.role==='admin'?'全部内容':'我的团队内容'}}</button></div><p v-if="contentScope==='public'" class="mb-6 text-sm">公共活动仅显示已发布内容。查看草稿请切换到 <button class="btn-secondary" @click="contentScope=actor.role==='admin'?'all':'mine';page=1">{{actor.role==='admin'?'全部内容':'我的活动'}}</button>。</p>
   <div class="space-y-6 events-workspace" :class="{'utility-page':utility}">
     <header class="flex flex-wrap gap-4 items-center justify-between">
       <div>
