@@ -146,7 +146,7 @@ async function postpone() {
       notify_users: notifyUsers.value,
       source_url: sourceUrl.value,
     });
-    emit('saved');
+    emit('saved', {id:props.event.id});
   } catch (e) {
     error.value = e.message;
   } finally {
@@ -229,7 +229,7 @@ async function save(status) {
     },
   };
   try {
-    await saveEventWithTasks(
+    const savedEvent = await saveEventWithTasks(
       payload,
       tasks.value,
       publishNotice.value && status === 'published' && !scheduledAt
@@ -241,7 +241,7 @@ async function save(status) {
         : null,
       provenance.value,
     );
-    emit('saved');
+    emit('saved', savedEvent);
   } catch (e) {
     error.value = e.message;
   } finally {

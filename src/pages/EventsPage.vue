@@ -147,6 +147,7 @@ async function runAction(ids, operation) {
     else await manageEvents(ids, operation);
     selected.value = selected.value.filter(id=>!ids.includes(id));if(operation==='publish'){publishProblemsOpen.value=false;publishProblems.value=[];}
     notice.value = `已${label} ${ids.length} 个活动。`;
+    if(operation==='delete'){const changed=new Set(ids),stamp=new Date().toISOString();workspace.value=patchActionWorkspace(workspace.value,ids,{events:workspace.value.events.filter(e=>changed.has(e.id)).map(e=>({...e,attributes:{...e.attributes,admin_deleted_at:stamp}})),tasks:workspace.value.tasks.filter(t=>changed.has(t.event_id))});}
     try{const fresh=await readActionRows(supabase,ids);workspace.value=scopeEventWorkspace(patchActionWorkspace(workspace.value,ids,fresh),route.name==='SubmissionEvents');page.value=Math.min(page.value,totalPages.value);}catch(refreshError){error.value='操作已确认成功，但列表更新失败：'+refreshError.message+'。请点击刷新核对，请勿重复操作。';}
    } catch (e) { error.value = e.message;if(operation==='publish'){publishProblems.value=ids.map(id=>{const event=workspace.value.events.find(e=>e.id===id);return {id,title:event?.title||'活动已变动',date:event?.date||'',message:'服务端未完成发布：'+e.message+'（尚未定位到具体字段，请核对或刷新）'};});publishProblemsOpen.value=true;} }
   finally { actionBusy.value = false; }
@@ -298,10 +299,12 @@ async function load() {
     loading.value = false;
   }
 }
-async function saved() {
+async function saved(result) {
   modal.value = false;
   notice.value = '活动与参与事项已一起保存。';
-  await load();
+  const id=result?.id||result?.event?.id||(!copying.value&&editing.value?.id);
+  if(!id){error.value='保存已成功，但返回结果缺少活动编号，请点击刷新核对，请勿重复保存。';return;}
+  try{const fresh=await readActionRows(supabase,[id]);workspace.value=scopeEventWorkspace(patchActionWorkspace(workspace.value,[id],fresh),route.name==='SubmissionEvents');page.value=Math.min(page.value,totalPages.value);}catch(e){error.value='保存已成功，但局部更新失败：'+e.message+'。请点击刷新核对，请勿重复保存。';}
 }
 function parentEvent(task) {
   return workspace.value.events.find((e) => e.id === task.event_id);
