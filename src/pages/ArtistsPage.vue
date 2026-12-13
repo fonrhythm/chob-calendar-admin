@@ -239,7 +239,9 @@ function saveGroup() {
     }
   });
 }
-function remove(entity, row) {
+async function remove(entity, row) {
+  if(entity==='artists'&&!row.deleted_at){await inspectDeletion(row);return;}
+
   const deleted = !row.deleted_at;
   if (
     !window.confirm(
@@ -256,6 +258,12 @@ function remove(entity, row) {
   );
 }
 
+const deletion=ref(null),dependency=ref(null),deleteError=ref(''),targetArtist=ref(''),deleteAfter=ref(false);
+const companyNames=computed(()=>[...new Set(artists.value.map(a=>a.company?.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b)));
+function addCompany(){const name=window.prompt('新增经纪公司名称',form.value.company||'');if(name?.trim())form.value.company=name.trim();}
+async function inspectDeletion(row){deletion.value=row;dependency.value=null;deleteError.value='';targetArtist.value='';deleteAfter.value=false;try{dependency.value=await rpc('chob_artist_dependencies',{artist_id:row.id});}catch(e){deleteError.value=e.message;}}
+async function completeDeletion(transfer){if(busy.value||!dependency.value)return;const label=transfer?'转移全部关联活动与事项'+(deleteAfter.value?'并删除艺人':'，保留艺人'):'将艺人移入回收站';if(!window.confirm(label+'？此操作不会删除任何活动或事项。'))return;busy.value=true;deleteError.value='';try{if(transfer)await rpc('chob_transfer_artist_content',{source_id:deletion.value.id,target_id:targetArtist.value,delete_after:deleteAfter.value});else await rpc('chob_set_deleted',{entity:'artists',record_id:deletion.value.id,deleted:true});deletion.value=null;await load();notice.value='处理完成';}catch(e){deleteError.value=e.message;}finally{busy.value=false;}}
+const dependencyCount=computed(()=>dependency.value?Object.values(dependency.value).reduce((n,rows)=>n+rows.length,0):0);
 // 需求1：批量删除函数
 async function batchDelete(entity) {
   const selected =
@@ -265,6 +273,7 @@ async function batchDelete(entity) {
         ? selectedPairs.value
         : selectedGroups.value;
   if (busy.value || trash.value || selected.size === 0) return;
+  if(entity==='artists'){error.value='艺人删除需逐位检查关联内容，请使用每位艺人的删除按钮。';return;}
 
   if (
     !window.confirm(
@@ -834,8 +843,8 @@ onMounted(load);
           >显示名称<input v-model="form.en_name" class="input-field mt-1"
         /></label>
         <label class="block"
-          >公司<input v-model="form.company" class="input-field mt-1"
-        /></label>
+          >经纪公司<input v-model="form.company" list="artist-company-options" class="input-field mt-1" placeholder="输入搜索或填写新公司"/>
+        <datalist id="artist-company-options"><option v-for="name in companyNames" :key="name" :value="name"/></datalist><button type="button" class="btn-secondary mt-2" @click="addCompany">＋ 新增公司</button><small class="block">可选择已有公司；新公司随艺人保存，之后可供选择。</small></label>
         <label class="block"
           >艺人类别（多个用分号隔开）<input
             v-model="form.categories"
@@ -942,8 +951,8 @@ onMounted(load);
             class="input-field mt-1"
         /></label>
         <label class="block"
-          >公司<input v-model="form.company" class="input-field mt-1"
-        /></label>
+          >经纪公司<input v-model="form.company" list="artist-company-options" class="input-field mt-1" placeholder="输入搜索或填写新公司"/>
+        <datalist id="artist-company-options"><option v-for="name in companyNames" :key="name" :value="name"/></datalist><button type="button" class="btn-secondary mt-2" @click="addCompany">＋ 新增公司</button><small class="block">可选择已有公司；新公司随艺人保存，之后可供选择。</small></label>
         <div>
           <p class="mb-2">成员（可多选）</p>
           <ArtistMultiSelect
@@ -1008,4 +1017,9 @@ onMounted(load);
       </div>
     </ModalShell>
   </section>
+<ModalShell v-if="deletion" :title="'删除前检查 · '+deletion.name" :busy="busy" @close="deletion=null">
+<p>先核对关联内容。转移只改变艺人关联，不修改活动日期、发布状态或删除内容。</p><p v-if="deleteError" role="alert">{{deleteError}}</p><p v-if="!dependency">正在读取关联记录…</p><template v-else>
+<section v-for="[key,label] in [['events','活动'],['tasks','事项'],['pairs','CP'],['groups','组合'],['dramas','剧集']]" :key="key" class="my-4"><h3>{{label}} · {{dependency[key].length}}</h3><ul style="max-height:220px;overflow:auto"><li v-for="row in dependency[key]" :key="row.id" class="py-2 border-b"><RouterLink v-if="key==='events'" :to="{path:'/events',query:{edit:row.id}}">{{row.title||'未命名活动'}}</RouterLink><RouterLink v-else-if="key==='dramas'" :to="{path:'/drama',query:{edit:row.id}}">{{row.title}}</RouterLink><span v-else>{{row.title}}</span> <small>{{row.date}} {{row.status}}</small></li></ul></section>
+<div v-if="dependency.events.length||dependency.tasks.length"><label>将全部关联活动与事项转移给<select v-model="targetArtist" class="input-field"><option value="">请选择目标艺人</option><option v-for="a in active.filter(a=>a.id!==deletion.id&&!isGroup(a))" :key="a.id" :value="a.id">{{a.name}} · {{a.company||'未填写公司'}}</option></select></label><label class="block my-4"><input v-model="deleteAfter" type="checkbox" :disabled="!!(dependency.pairs.length+dependency.groups.length+dependency.dramas.length)">转移成功后将原艺人移入回收站</label><p v-if="dependency.pairs.length+dependency.groups.length+dependency.dramas.length">CP、组合与剧集关系需人工核对，不会自动替换。可先仅转移活动与事项。</p><button class="btn-primary" :disabled="busy||!targetArtist" @click="completeDeletion(true)">确认转移</button></div>
+<button v-if="dependencyCount===0" class="btn-primary" :disabled="busy" @click="completeDeletion(false)">无关联内容，移入回收站</button><button class="btn-secondary ml-3" :disabled="busy" @click="deletion=null">暂不删除</button></template></ModalShell>
 </template>
