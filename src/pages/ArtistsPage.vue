@@ -15,6 +15,7 @@ import ArtistMultiSelect from '@/components/ArtistMultiSelect.vue';
 import { groupSaveError } from '@/lib/rpc-errors';
 import { groupRows, isGroup, groupCategory } from '@/lib/groups';
 import FilterMultiSelect from '@/components/FilterMultiSelect.vue';
+import ArtistCategorySelect from '@/components/ArtistCategorySelect.vue';
 import { catalogRowFacets, matchesCatalogRow, MISSING } from '@/lib/catalogFilters';
 
 const auth = useAuthStore(),
@@ -845,12 +846,7 @@ onMounted(load);
         <label class="block"
           >经纪公司<input v-model="form.company" list="artist-company-options" class="input-field mt-1" placeholder="输入搜索或填写新公司"/>
         <datalist id="artist-company-options"><option v-for="name in companyNames" :key="name" :value="name"/></datalist><button type="button" class="btn-secondary mt-2" @click="addCompany">＋ 新增公司</button><small class="block">可选择已有公司；新公司随艺人保存，之后可供选择。</small></label>
-        <label class="block"
-          >艺人类别（多个用分号隔开）<input
-            v-model="form.categories"
-            placeholder="IDOL;SINGER;ACTOR"
-            class="input-field mt-1"
-        /></label>
+        <div class="block"><span>艺人类别（可多选）</span><ArtistCategorySelect v-model="form.categories" /></div>
         <p class="text-sm text-gray-500">IDOL＝男女团（唱跳偶像）；GROUP＝音乐组合；BAND＝乐队。</p>
         <label class="block"
           >别名（多个用分号隔开）<input
