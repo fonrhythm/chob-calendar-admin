@@ -12,12 +12,13 @@ export const imageUrls = (value) => [
       .filter(Boolean),
   ),
 ];
-export const eventArtistNames = (event, artists) =>
-  (event.artist_ids || [])
-    .map(
-      (id) => displayArtistName(artists.find((a) => a.id === id)) || '未知艺人',
-    )
-    .join(' / ');
+export const eventArtistNames = (event, artists) => {
+  const cast=event.attributes?.drama_cast;
+  const grouped=new Set(cast?.series_id?cast.artist_ids||[]:[]);
+  const names=(event.artist_ids||[]).filter(id=>!grouped.has(id)).map(id=>displayArtistName(artists.find(a=>a.id===id))||'未知艺人');
+  if(grouped.size&&cast.title)names.unshift('《'+cast.title+'》剧组演员');
+  return names.join(' / ');
+};
 export function validateEvent(event, tasks = []) {
   if (!event.title?.trim()) return '请填写活动名称。';
   if (
@@ -85,7 +86,7 @@ export function filterSortEvents(events, artists, types, filters) {
             recordLabel(types.find((t) => t.id === e.event_type_id)),
         ) === type) &&
       (!artistType || matchesArtistTypes(e, artists, [artistType])) &&
-      normalizeSearch(`${eventArtistNames(e, artists)} ${pairs.filter(p => !p.deleted_at && ((e.attributes?.cp_ids || []).includes(p.id) || (e.artist_ids || []).includes(p.artist_1_id) && (e.artist_ids || []).includes(p.artist_2_id))).map(p => p.cp_name).join(' ')} ${e.title} ${e.location || ''} ${e.company || ''}`)
+      normalizeSearch(`${eventArtistNames(e, artists)} ${(e.artist_ids||[]).map(id=>displayArtistName(artists.find(a=>a.id===id))).join(" ")} ${pairs.filter(p => !p.deleted_at && ((e.attributes?.cp_ids || []).includes(p.id) || (e.artist_ids || []).includes(p.artist_1_id) && (e.artist_ids || []).includes(p.artist_2_id))).map(p => p.cp_name).join(' ')} ${e.title} ${e.location || ''} ${e.company || ''}`)
         .includes(normalizeSearch(search)),
   );
   if (sort === 'today-first') {

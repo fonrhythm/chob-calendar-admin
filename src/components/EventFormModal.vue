@@ -5,6 +5,7 @@ import TaskCompletionControl from './TaskCompletionControl.vue';
 import { completionValue, completionPatch } from '../lib/task-completion-actions.js';
 import { publishTimestamp, localDateTime } from '../lib/publishing';
 import CatalogPicker from './CatalogPicker.vue';
+import DramaAttendancePicker from './DramaAttendancePicker.vue';
 import ArtistMatchPicker from './ArtistMatchPicker.vue';
 import { selectionTypes, selectionCompanies } from '../lib/artist-selection';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
@@ -84,6 +85,7 @@ const selectedEntities = ref(
     ...form.value.attributes.cp_ids.map((id) => 'cp:' + id),
   ],
 );
+const dramaAttendance = ref(form.value.attributes.drama_cast || null);
 const pictureText = ref((form.value.attributes.picture_urls || []).join('\n'));
 const timeText = ref(
   form.value.attributes.time_text || form.value.time?.slice(0, 5) || '',
@@ -95,6 +97,7 @@ const initial = JSON.stringify([
   pictureText.value,
   timeText.value,
   selectedEntities.value,
+  dramaAttendance.value,
 ]);
 const newDate = ref(form.value.attributes.postponed_to_date || (form.value.attributes.original_date && form.value.attributes.event_status !== 'postponed' ? form.value.date : '')),
   datePending = ref(!newDate.value),
@@ -117,6 +120,7 @@ const dirty = computed(
       pictureText.value,
       timeText.value,
       selectedEntities.value,
+      dramaAttendance.value,
     ]),
 );
 const pictures = computed(() => imageUrls(pictureText.value));
@@ -197,7 +201,8 @@ async function save(status) {
     return;
   }
   const resolvedIds = Object.values(resolutions.value).filter(Boolean);
-  const chosen = [...new Set([...selectedEntities.value, ...resolvedIds])];
+  if(dramaAttendance.value?.series_id&&!dramaAttendance.value.artist_ids?.length){error.value='请勾选至少一位剧组出席演员，或取消剧组关联。';busy.value=false;return;}
+  const chosen = [...new Set([...selectedEntities.value, ...resolvedIds, ...(dramaAttendance.value?.artist_ids||[])])];
   const payload = {
     ...form.value,
     artist_ids: [
@@ -213,6 +218,7 @@ async function save(status) {
     time: eventTime(timeText.value),
     attributes: {
       ...form.value.attributes,
+      drama_cast: dramaAttendance.value,
       end_date: multiDay.value ? form.value.attributes.end_date : '',
       recurring_daily: multiDay.value,
       unmatched_import_names: unresolved.value.filter(
@@ -220,7 +226,7 @@ async function save(status) {
       ),
       artist_type: selectionTypes(catalog.value, chosen)[0] || '',
       artist_types: selectionTypes(catalog.value, chosen),
-      artist_selections: chosen,
+      artist_selections: [...new Set([...selectedEntities.value,...resolvedIds])],
       cp_ids: chosen
         .filter((id) => id.startsWith('cp:'))
         .map((id) => id.slice(3)),
@@ -283,7 +289,7 @@ onUnmounted(() => {
       </header>
       <div class="event-body">
         <fieldset :disabled="busy">
-          <CatalogPicker v-model="selectedEntities" :catalog="catalog" />
+          <CatalogPicker v-model="selectedEntities" :catalog="catalog" /><DramaAttendancePicker v-model="dramaAttendance" :artists="artists" />
           <section v-if="unresolved.length">
             <h3>待匹配艺人</h3>
             <ArtistMatchPicker
