@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, nextTick, watch } from "vue";
 import { locateImportFailure, importRowSignature } from "@/lib/import-feedback";
+import CompanyAttendancePicker from "./CompanyAttendancePicker.vue";
 import ImportSurface from "./common/ImportSurface.vue";
 import {
   csvImportRows,
@@ -387,7 +388,7 @@ function removeRow(id) {
                       v-if="!fullPage && editingId === r.event.id"
                       class="import-editor"
                     >
-                      <label
+                      <CompanyAttendancePicker v-model="rows.find(x=>x.id===r.event.id).raw.company_event" :artists="workspace.artists" /><label
                         v-for="(label, key) in editFields"
                         :key="key"
                         :class="{
@@ -445,7 +446,7 @@ function removeRow(id) {
             >
               {{ problem }}
             </p>
-            <div class="import-editor">
+            <CompanyAttendancePicker v-model="activeRaw.raw.company_event" :artists="workspace.artists" /><div class="import-editor">
               <label
                 v-for="(label, key) in editFields"
                 :key="key"

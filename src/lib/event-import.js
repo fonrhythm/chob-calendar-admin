@@ -1,3 +1,4 @@
+import {companyActivityFields,companyActivityLabel} from './company-activity.js';
 import { selectionTypes } from './artist-selection.js';
 import { activityCategory, ACTIVITY_TYPES } from './activity-types.js';
 import { normalize, parseCsv } from './artists.js';
@@ -8,6 +9,8 @@ const aliases = {
   围观状态: 'spectator_status',
   '围观情况(可围观/不可围观/留空)': 'spectator_status',
   spectator_status: 'spectator_status',
+  公司整体活动: 'company_event',
+  company_event: 'company_event',
   艺人: 'name',
   显示名称: 'name',
   活动日期: 'date',
@@ -131,6 +134,7 @@ export function readImportRows(rows) {
 export const csvImportRows = (source) => readImportRows(parseCsv(source));
 export function eventFingerprint(e) {
   return [
+    (e.attributes?.company_activity?.company?'company:'+normalize(e.attributes.company_activity.company):'') ||
     [...(e.artist_ids || [])].sort().join(',') ||
       normalize((e.attributes?.import_artist_names || []).join('/')),
     activityCategory(e.attributes?.activity_category || e.category || ''),
@@ -155,11 +159,11 @@ export function previewImport(rows, workspace, defaults = {}) {
       selections = [],
       cpIds = [],
       unresolved = [];
-    const names = text(r.name)
+    const names = (text(r.company_event)?'':text(r.name))
       .split(/[;；|、/]/)
       .map((s) => s.trim())
       .filter(Boolean);
-    if (!names.length) {
+    if (!names.length&&!text(r.company_event)) {
       unresolved.push('未填写艺人');
       warnings.push('未填写艺人，将保存待匹配草稿');
     }
@@ -272,6 +276,7 @@ export function previewImport(rows, workspace, defaults = {}) {
         source_status: text(r.status),
       },
     };
+    if(text(r.company_event)){try{Object.assign(event,companyActivityFields(r.company_event,event.attributes));}catch(e){problems.push(e.message);}}
     const tasks = [];
     if (text(r.sale_date)) {
       const start = importDate(r.sale_date),
@@ -317,7 +322,7 @@ export function previewImport(rows, workspace, defaults = {}) {
       tasks,
       problems: [...new Set(problems)],
       warnings,
-      names: names.join(' / '),
+      names: text(r.company_event)?companyActivityLabel(r.company_event):names.join(' / '),
     };
   });
 }

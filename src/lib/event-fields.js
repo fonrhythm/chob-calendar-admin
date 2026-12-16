@@ -1,3 +1,4 @@
+import {companyActivityLabel} from './company-activity.js';
 import { matchesArtistTypes, normalizeSearch } from './artistFilters.js';
 import { displayArtistName } from './artists.js';
 import { activityCategory } from './activity-types.js';
@@ -13,6 +14,7 @@ export const imageUrls = (value) => [
   ),
 ];
 export const eventArtistNames = (event, artists) => {
+  if(event.attributes?.company_activity?.company)return companyActivityLabel(event.attributes.company_activity.company);
   const cast=event.attributes?.drama_cast;
   const grouped=new Set(cast?.series_id?cast.artist_ids||[]:[]);
   const names=(event.artist_ids||[]).filter(id=>!grouped.has(id)).map(id=>displayArtistName(artists.find(a=>a.id===id))||'未知艺人');
