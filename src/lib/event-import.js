@@ -276,7 +276,7 @@ export function previewImport(rows, workspace, defaults = {}) {
         source_status: text(r.status),
       },
     };
-    if(text(r.company_event)){try{Object.assign(event,companyActivityFields(r.company_event,event.attributes));}catch(e){problems.push(e.message);}}
+    if(text(r.company_event)){try{Object.assign(event,companyActivityFields(r.company_event,event.attributes,workspace.artists));}catch(e){problems.push(e.message);}}
     const tasks = [];
     if (text(r.sale_date)) {
       const start = importDate(r.sale_date),

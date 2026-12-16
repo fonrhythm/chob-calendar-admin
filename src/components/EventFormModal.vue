@@ -240,7 +240,7 @@ async function save(status) {
     },
   };
   try {
-    if(companyAttendance.value)Object.assign(payload,companyActivityFields(companyAttendance.value,payload.attributes));
+    if(companyAttendance.value)Object.assign(payload,companyActivityFields(companyAttendance.value,payload.attributes,props.artists||[]));
     else if(form.value.attributes.company_activity){payload.attributes.company_activity=null;payload.attributes.unmatched_artist='';payload.attributes.field_states={...payload.attributes.field_states,artist_ids:''};}
     const savedEvent = await saveEventWithTasks(
       payload,

@@ -41,6 +41,7 @@ export function validateEvent(event, tasks = []) {
     return '请先完成待匹配艺人，再发布。';
   if (
     !event.artist_ids?.length &&
+    !(event.attributes?.company_activity?.attendance==='all' && String(event.attributes.company_activity.company||'').trim()) &&
     !(event.attributes?.field_states?.artist_ids === "tba" || (event.status === "draft" && event.attributes?.field_states?.artist_ids === "missing")) &&
     !(
       event.status === 'draft' &&
