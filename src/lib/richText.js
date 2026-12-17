@@ -14,6 +14,7 @@ export function normalizeRichText(value) {
       const text = textValue(run.text);
       if ((characters += text.length) > MAX_TEXT) throw Error('Document too long');
       const result = { text };
+      if([12,14,16,18,20,24].includes(run.size))result.size=run.size;
       for (const key of ['bold', 'italic', 'underline']) if (run[key] === true) result[key] = true;
       if (typeof run.color === 'string' && /^#[0-9a-f]{6}$/i.test(run.color)) result.color = run.color.toLowerCase();
       return result;
@@ -63,6 +64,7 @@ export function richTextHtml(value) {
     if (run.italic) html = '<em>' + html + '</em>';
     if (run.underline) html = '<u>' + html + '</u>';
     if (run.color) html = '<span style="color:' + run.color + '">' + html + '</span>';
+    if(run.size)html='<span style="font-size:'+run.size+'px">'+html+'</span>';
     return html;
   }).join('') || '<br>';
   return doc.blocks.map(block => block.type === 'p'

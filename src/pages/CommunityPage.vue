@@ -1,4 +1,5 @@
 <script setup>
+import NoticeEditor from '../components/NoticeEditor.vue';
 
 import { normalizeSearch } from '../lib/artistFilters';
 import { ref, computed, onMounted, watch } from 'vue';
@@ -82,6 +83,7 @@ async function load() {
         source_url: notice.source_url,
         event_id: notice.event_id,
         published: notice.published,
+        settings:notice.settings,
       };
     for (const r of reports.value)
       forms.value[r.id] ||= {
@@ -234,41 +236,7 @@ watch(() => route.name, (name) => {
         <p class="text-gray-500">
           待核实：{{ r.fields.map((f) => fields[f]).join('、') }}
         </p>
-        <form class="space-y-3" @submit.prevent="resolve(r)">
-          <label class="block"
-            >处理结果<select v-model="forms[r.id].decision" class="input-field">
-              <option value="correct">原内容正确</option>
-              <option value="changed">提出更正内容</option>
-              <option value="other">其他（结束核实）</option>
-            </select></label
-          ><template v-if="forms[r.id].decision === 'changed'"
-            ><label v-for="field in r.fields" :key="field" class="block"
-              >{{ fields[field]
-              }}<textarea
-                v-model="forms[r.id].changes[field]"
-                class="input-field"
-                :placeholder="'填写核实后的' + fields[field]"
-              ></textarea></label></template
-          ><label class="block"
-            >回复提交用户<textarea
-              v-model="forms[r.id].response"
-              class="input-field"
-              required
-              maxlength="4000"
-            ></textarea></label
-          ><label class="flex gap-2"
-            ><input
-              v-model="forms[r.id].notify"
-              type="checkbox"
-            />同时发布变动公告</label
-          ><input
-            v-if="forms[r.id].notify"
-            v-model="forms[r.id].source"
-            type="url"
-            class="input-field"
-            placeholder="消息来源 https://..."
-          /><button :disabled="busy" class="btn-primary">完成核实并回复</button>
-        </form>
+        <NoticeEditor :events="events" @saved="load"/>
       </article>
       <p v-if="!pending.length">没有待处理纠错。</p></template
     >
@@ -389,14 +357,7 @@ watch(() => route.name, (name) => {
       <article v-for="n in managedNotices" :key="n.id" class="card space-y-3">
         <label class="flex gap-2 items-center"><input v-model="selectedNotices" type="checkbox" :value="n.id" />选择此公告</label>
         <template v-if="editingNotice === n.id">
-          <h3 class="font-bold">编辑消息 / 公告</h3>
-          <label class="block">标题<input v-model="noticeForms[n.id].title" required maxlength="200" class="input-field" /></label>
-          <label class="block">内容<textarea v-model="noticeForms[n.id].body" class="input-field" rows="4"></textarea></label>
-          <label class="block">消息来源<input v-model="noticeForms[n.id].source_url" type="url" class="input-field" /></label>
-          <label class="block">关联活动<select v-model="noticeForms[n.id].event_id" class="input-field"><option :value="null">不关联活动</option><option v-for="e in events" :key="e.id" :value="e.id">{{ e.title }} · {{ e.date }}</option></select></label>
-          <label class="flex gap-2"><input v-model="noticeForms[n.id].published" type="checkbox" />前台显示</label>
-          <div class="flex gap-3"><button class="btn-primary" :disabled="busy" @click="perform(() => rpc('chob_save_announcement', { payload: noticeForms[n.id] })).then((ok) => { if (ok) editingNotice = '' })">保存修改</button><button class="btn-secondary" @click="editingNotice = ''">取消</button></div>
-        </template>
+          <NoticeEditor :notice="n" :events="events" @saved="editingNotice='';load()" @cancel="editingNotice=''"/></template>
         <template v-else>
           <h3 class="font-bold">{{ n.title }}</h3>
           <p class="whitespace-pre-wrap">{{ n.body }}</p>

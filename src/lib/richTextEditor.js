@@ -20,6 +20,7 @@ function elementFormat(node, inherited) {
   if (tag === 'I' || tag === 'EM') format.italic = true;
   if (tag === 'U') format.underline = true;
   if (tag === 'FONT') {
+    const size={1:12,2:14,3:16,4:18,5:24}[node.getAttribute?.('size')];if(size)format.size=size;
     const color = editorColor(node.getAttribute?.('color'));
     if (color) format.color = color;
   }
@@ -37,6 +38,7 @@ function elementFormat(node, inherited) {
     } else if (key === 'text-decoration' || key === 'text-decoration-line') {
       if (value.split(/\s+/).includes('underline')) format.underline = true;
       else if (value === 'none') delete format.underline;
+    } else if(key==='font-size' && /^\d+px$/.test(value)){const size=parseInt(value);if([12,14,16,18,20,24].includes(size))format.size=size;
     } else if (key === 'color') {
       const color = editorColor(value);
       if (color) format.color = color;
@@ -56,7 +58,7 @@ export function richTextFromDom(root) {
     if (!text) return;
     const run = { text: String(text).replace(/\r\n?/g, '\n'), ...format };
     const previous = runs.at(-1);
-    if (previous && ['bold', 'italic', 'underline', 'color'].every(key => previous[key] === run[key])) previous.text += run.text;
+    if (previous && ['bold', 'italic', 'underline', 'color', 'size'].every(key => previous[key] === run[key])) previous.text += run.text;
     else runs.push(run);
   };
   const inline = (node, format = {}, runs = []) => {

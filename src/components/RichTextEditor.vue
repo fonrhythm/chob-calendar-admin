@@ -116,6 +116,7 @@ defineExpose({ flush });
       <button type="button" :disabled="disabled" :aria-pressed="active.ul" aria-label="无序列表" title="无序列表" @pointerdown.prevent @click="command('insertUnorderedList')">• 列表</button>
       <button type="button" :disabled="disabled" :aria-pressed="active.ol" aria-label="有序列表" title="有序列表" @pointerdown.prevent @click="command('insertOrderedList')">1. 列表</button>
       <span class="toolbar-divider" aria-hidden="true"></span>
+      <select aria-label="字号" :disabled="disabled" @change="command('fontSize',$event.target.value)"><option value="2">小号</option><option value="3" selected>正文</option><option value="4">大号</option><option value="5">标题</option></select>
       <div class="preset-colors" role="group" aria-label="文字预设颜色">
         <button v-for="value in colors" :key="value" type="button" class="color-swatch" :disabled="disabled" :aria-label="`文字颜色 ${value}`" :title="`文字颜色 ${value}`" :style="{ '--swatch-color': value }" @pointerdown.prevent @click="applyColor(value)"></button>
       </div>
