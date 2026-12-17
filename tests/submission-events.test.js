@@ -10,3 +10,5 @@ test('submission management stays separate after approval and across tasks and t
  assert.deepEqual(own.deletedEvents.map(e=>e.id),['own-trash']);
  assert.equal(w.events.length,3);
 });
+
+test('all workspace retains submitted events and their tasks alongside staff records',()=>{const w={events:[{id:'staff'},{id:'submission',user_submitted:true}],deletedEvents:[{id:'deleted',user_submitted:true}],tasks:[{event_id:'staff'},{event_id:'submission'}]};const all=scopeEventWorkspace(w,null);assert.equal(all.events.length,2);assert.equal(all.tasks.length,2);assert.equal(all.deletedEvents.length,1);});

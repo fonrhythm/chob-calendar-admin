@@ -31,6 +31,8 @@ const dataProblems=computed(()=>{
  return issues;
 });
 import {scopeEventWorkspace} from '@/lib/submission-events.js';
+onMounted(()=>{if(route.name==='SubmissionEvents'&&actor.value.role==='admin')contentScope.value='submitted';});
+watch(()=>route.name,name=>{if(name==='SubmissionEvents'&&actor.value.role==='admin')contentScope.value='submitted';});
 import {copyEvent} from '@/lib/copy-event.js';
 const copying=ref(false);
 import { eventArtistTypeKeys, artistTypeLabels } from '@/lib/artistFilters';
@@ -60,7 +62,7 @@ import {saveEventWithTasks} from '@/lib/events';
 const facebookImageEvents=computed(()=>workspace.value.events.filter(e=>(e.attributes?.picture_urls||[]).some(facebookImage)));
 async function repairImages(){if(repairBusy.value)return;repairBusy.value=true;error.value='';let savedCount=0;const failed=[];try{
  const current=await loadEventWorkspace();
- const targets=current.events.filter(e=>Boolean(e.user_submitted)===(route.name==='SubmissionEvents')).filter(e=>(e.attributes?.picture_urls||[]).some(facebookImage)).slice(0,20);
+ const targets=current.events.filter(e=>Boolean(e.user_submitted)===(null)).filter(e=>(e.attributes?.picture_urls||[]).some(facebookImage)).slice(0,20);
  for(const event of targets){try{await saveEventWithTasks(event,current.tasks.filter(t=>t.event_id===event.id));savedCount++;}catch(e){failed.push(event.title+'：'+e.message);}}
  await load();notice.value='已转存 '+savedCount+' 场活动的 FB 图片。每次最多处理 20 场，可继续处理剩余图片。';if(failed.length)error.value=failed.join('；');
  }catch(e){error.value=e.message;}finally{repairBusy.value=false;}}
@@ -148,7 +150,7 @@ async function runAction(ids, operation) {
     selected.value = selected.value.filter(id=>!ids.includes(id));if(operation==='publish'){publishProblemsOpen.value=false;publishProblems.value=[];}
     notice.value = `已${label} ${ids.length} 个活动。`;
     if(operation==='delete'){const changed=new Set(ids),stamp=new Date().toISOString();workspace.value=patchActionWorkspace(workspace.value,ids,{events:workspace.value.events.filter(e=>changed.has(e.id)).map(e=>({...e,attributes:{...e.attributes,admin_deleted_at:stamp}})),tasks:workspace.value.tasks.filter(t=>changed.has(t.event_id))});}
-    try{const fresh=await readActionRows(supabase,ids);workspace.value=scopeEventWorkspace(patchActionWorkspace(workspace.value,ids,fresh),route.name==='SubmissionEvents');page.value=Math.min(page.value,totalPages.value);}catch(refreshError){error.value='操作已确认成功，但列表更新失败：'+refreshError.message+'。请点击刷新核对，请勿重复操作。';}
+    try{const fresh=await readActionRows(supabase,ids);workspace.value=scopeEventWorkspace(patchActionWorkspace(workspace.value,ids,fresh),null);page.value=Math.min(page.value,totalPages.value);}catch(refreshError){error.value='操作已确认成功，但列表更新失败：'+refreshError.message+'。请点击刷新核对，请勿重复操作。';}
    } catch (e) { error.value = e.message;if(operation==='publish'){publishProblems.value=ids.map(id=>{const event=workspace.value.events.find(e=>e.id===id);return {id,title:event?.title||'活动已变动',date:event?.date||'',message:'服务端未完成发布：'+e.message+'（尚未定位到具体字段，请核对或刷新）'};});publishProblemsOpen.value=true;} }
   finally { actionBusy.value = false; }
 }
@@ -192,7 +194,7 @@ const taskList = ref('pending'), completionBusy = ref(''), currentTime = ref(Dat
 let completionTimer;
 const filtered = computed(() =>
   filterSortEvents(
-    scopeRows(workspace.value.events,contentScope.value,accessAuth.user?.id,teamIds.value),
+    scopeRows(workspace.value.events,contentScope.value==='submitted'?'all':contentScope.value,accessAuth.user?.id,teamIds.value).filter(e=>contentScope.value!=='submitted'||e.user_submitted),
     workspace.value.artists,
     workspace.value.types,
     {
@@ -289,7 +291,7 @@ async function load() {
   ready.value = false;
   try {
     const [nextWorkspace, nextIgnored] = await Promise.all([loadEventWorkspace(), allRows('chob_similarity_ignores')]);
-    workspace.value = scopeEventWorkspace(nextWorkspace, route.name === 'SubmissionEvents');
+    workspace.value = scopeEventWorkspace(nextWorkspace, null);
     ignoredRecords.value = nextIgnored;
     ready.value = true;
     page.value = Math.min(page.value, totalPages.value);
@@ -304,7 +306,7 @@ async function saved(result) {
   notice.value = '活动与参与事项已一起保存。';
   const id=result?.id||result?.event?.id||(!copying.value&&editing.value?.id);
   if(!id){error.value='保存已成功，但返回结果缺少活动编号，请点击刷新核对，请勿重复保存。';return;}
-  try{const fresh=await readActionRows(supabase,[id]);workspace.value=scopeEventWorkspace(patchActionWorkspace(workspace.value,[id],fresh),route.name==='SubmissionEvents');page.value=Math.min(page.value,totalPages.value);}catch(e){error.value='保存已成功，但局部更新失败：'+e.message+'。请点击刷新核对，请勿重复保存。';}
+  try{const fresh=await readActionRows(supabase,[id]);workspace.value=scopeEventWorkspace(patchActionWorkspace(workspace.value,[id],fresh),null);page.value=Math.min(page.value,totalPages.value);}catch(e){error.value='保存已成功，但局部更新失败：'+e.message+'。请点击刷新核对，请勿重复保存。';}
 }
 function parentEvent(task) {
   return workspace.value.events.find((e) => e.id === task.event_id);
@@ -342,7 +344,7 @@ watch(()=>route.query.edit,()=>{if(!loading.value)openLinkedEvent();});
 onMounted(async () => { await load();await openLinkedEvent(); completionTimer = setInterval(() => { currentTime.value = Date.now(); }, 60000); });
 onUnmounted(() => clearInterval(completionTimer));
 </script>
-<template><div class="flex gap-3 mb-6" aria-label="活动归属"><button :class="contentScope==='public'?'btn-primary':'btn-secondary'" :aria-pressed="contentScope==='public'" @click="contentScope='public';page=1">公共活动</button><button :class="contentScope==='mine'?'btn-primary':'btn-secondary'" :aria-pressed="contentScope==='mine'" @click="contentScope='mine';page=1">我的活动</button><button v-if="['admin','official_account'].includes(actor.role)" :class="['all','team'].includes(contentScope)?'btn-primary':'btn-secondary'" :aria-pressed="['all','team'].includes(contentScope)" @click="contentScope=actor.role==='admin'?'all':'team';page=1">{{actor.role==='admin'?'全部内容':'我的团队内容'}}</button></div><p v-if="contentScope==='public'" class="mb-6 text-sm">公共活动仅显示已发布内容。查看草稿请切换到 <button class="btn-secondary" @click="contentScope=actor.role==='admin'?'all':'mine';page=1">{{actor.role==='admin'?'全部内容':'我的活动'}}</button>。</p>
+<template><div class="flex gap-3 mb-6" aria-label="活动归属"><button :class="contentScope==='public'?'btn-primary':'btn-secondary'" :aria-pressed="contentScope==='public'" @click="contentScope='public';page=1">公共活动</button><button :class="contentScope==='mine'?'btn-primary':'btn-secondary'" :aria-pressed="contentScope==='mine'" @click="contentScope='mine';page=1">我的活动</button><button v-if="actor.role==='admin'" :class="contentScope==='submitted'?'btn-primary':'btn-secondary'" :aria-pressed="contentScope==='submitted'" @click="contentScope='submitted';page=1">投稿活动</button><button v-if="['admin','official_account'].includes(actor.role)" :class="['all','team'].includes(contentScope)?'btn-primary':'btn-secondary'" :aria-pressed="['all','team'].includes(contentScope)" @click="contentScope=actor.role==='admin'?'all':'team';page=1">{{actor.role==='admin'?'全部活动':'我的团队内容'}}</button></div><p v-if="contentScope==='public'" class="mb-6 text-sm">公共活动仅显示已发布内容。查看草稿请切换到 <button class="btn-secondary" @click="contentScope=actor.role==='admin'?'all':'mine';page=1">{{actor.role==='admin'?'全部活动':'我的活动'}}</button>。</p>
   <div class="space-y-6 events-workspace" :class="{'utility-page':utility}">
     <header class="flex flex-wrap gap-4 items-center justify-between">
       <div>
