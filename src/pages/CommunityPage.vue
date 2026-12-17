@@ -236,7 +236,41 @@ watch(() => route.name, (name) => {
         <p class="text-gray-500">
           待核实：{{ r.fields.map((f) => fields[f]).join('、') }}
         </p>
-        <NoticeEditor :events="events" @saved="load"/>
+        <form class="space-y-3" @submit.prevent="resolve(r)">
+          <label class="block"
+            >处理结果<select v-model="forms[r.id].decision" class="input-field">
+              <option value="correct">原内容正确</option>
+              <option value="changed">提出更正内容</option>
+              <option value="other">其他（结束核实）</option>
+            </select></label
+          ><template v-if="forms[r.id].decision === 'changed'"
+            ><label v-for="field in r.fields" :key="field" class="block"
+              >{{ fields[field]
+              }}<textarea
+                v-model="forms[r.id].changes[field]"
+                class="input-field"
+                :placeholder="'填写核实后的' + fields[field]"
+              ></textarea></label></template
+          ><label class="block"
+            >回复提交用户<textarea
+              v-model="forms[r.id].response"
+              class="input-field"
+              required
+              maxlength="4000"
+            ></textarea></label
+          ><label class="flex gap-2"
+            ><input
+              v-model="forms[r.id].notify"
+              type="checkbox"
+            />同时发布变动公告</label
+          ><input
+            v-if="forms[r.id].notify"
+            v-model="forms[r.id].source"
+            type="url"
+            class="input-field"
+            placeholder="消息来源 https://..."
+          /><button :disabled="busy" class="btn-primary">完成核实并回复</button>
+        </form>
       </article>
       <p v-if="!pending.length">没有待处理纠错。</p></template
     >
@@ -297,40 +331,8 @@ watch(() => route.name, (name) => {
         没有待核实的重复活动。每天重复的连续活动按独立规则显示。
       </p></template
     >
-    <template v-else
-      ><form
-        class="card space-y-3"
-        @submit.prevent="
-          perform(() =>
-            rpc('chob_save_announcement', { payload: newNotice }),
-          )
-        "
-      >
-        <h2 class="font-bold">发布消息 / 公告</h2>
-        <input
-          v-model="newNotice.title"
-          required
-          maxlength="200"
-          class="input-field"
-          placeholder="xxx变动"
-        /><textarea
-          v-model="newNotice.body"
-          required
-          class="input-field"
-          placeholder="变动内容"
-        ></textarea
-        ><input
-          v-model="newNotice.source_url"
-          type="url"
-          class="input-field"
-          placeholder="消息来源（支持 X 贴文链接）"
-        /><select v-model="newNotice.event_id" class="input-field">
-          <option :value="null">不关联活动</option>
-          <option v-for="e in events" :key="e.id" :value="e.id">
-            {{ e.title }} · {{ e.date }}
-          </option></select
-        ><button class="btn-primary" :disabled="busy">发布公告</button>
-      </form>
+    <template v-else>
+      <NoticeEditor :events="events" @saved="load"/>
       <section class="card space-y-3">
         <h2 class="font-bold">管理消息 / 公告</h2>
         <p class="text-gray-500">选择重复公告后可批量隐藏；隐藏的内容保留在后台，随时可以恢复。</p>
