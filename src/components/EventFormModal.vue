@@ -12,7 +12,7 @@ import ArtistMatchPicker from './ArtistMatchPicker.vue';
 import { selectionTypes, selectionCompanies } from '../lib/artist-selection';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { ACTIVITY_TYPES, activityCategory } from '@/lib/activity-types';
-import { rpc } from '@/lib/api';
+import { rpc, allRows } from '@/lib/api';
 import ArtistMultiSelect from './ArtistMultiSelect.vue';
 import { newEvent, saveEventWithTasks } from '@/lib/events';
 import ImageUpload from './ImageUpload.vue';
@@ -143,6 +143,8 @@ const artistTypes = computed(() => [
   ),
 ]);
 const regions = ['泰国', '海外'];
+const relatedNotices=ref([]),noticeLookupError=ref('');
+onMounted(async()=>{if(!props.event?.id)return;try{const rows=await allRows('chob_announcements');relatedNotices.value=rows.filter(n=>n.event_id===props.event.id||n.settings?.event_ids?.includes(props.event.id));if(!sourceUrl.value){const n=relatedNotices.value.find(n=>n.published)||relatedNotices.value[0];sourceUrl.value=n?.settings?.sources?.[0]?.url||n?.source_url||'';}}catch{noticeLookupError.value='关联公告暂时无法读取；仍可单独保存活动延期状态。';}});
 async function postpone() {
   if (!props.event || busy.value) return;
   if (!window.confirm(datePending.value ? '将这场活动标记为延期，日期另行通知？' : `将这场活动更新到 ${newDate.value}？沿用原活动和关联记录，不新增活动。`)) return;
@@ -347,9 +349,9 @@ onUnmounted(() => {
           <section v-if="event" class="task-panel">
             <h3>活动延期</h3>
             <p class="section-help">
-              更新这场活动的原记录，收藏和个人事项保持关联；新日期公布时同步更新已有延期公告。请先保存其他字段修改，再操作延期。
+              保存后，网页和小程序会读取这场活动的延期状态，收藏和个人事项继续关联原记录。已发布的图文公告保持原文，不会被覆盖；公告本身不会自动修改活动日期。
             </p>
-            <input
+            <div v-if="relatedNotices.length" class="postpone-notices"><strong>已关联 {{relatedNotices.length}} 条公告</strong><p v-for="n in relatedNotices" :key="n.id">{{n.title}} · {{n.published?'已展示':'未展示'}}</p><router-link class="btn-secondary" to="/announcements">管理关联公告</router-link><p>已发公告时，无需再勾选下方的新增公告选项。</p></div><p v-if="noticeLookupError" role="status">{{noticeLookupError}}</p><label class="block mt-3">延期后的新日期（确定后填写）</label><input
               v-model="newDate"
               type="date"
               :disabled="datePending"
@@ -358,19 +360,19 @@ onUnmounted(() => {
               ><input
                 v-model="notifyUsers"
                 type="checkbox"
-              />同时发布延期公告</label
+              />另外生成一条简短延期公告（可选）</label
             ><input
                 v-model="sourceUrl"
                 type="url"
                 aria-label="延期消息来源"
-              placeholder="消息来源 https://..."
+              placeholder="延期来源链接（可选，已有关联公告时自动带入）"
             /><button
               type="button"
               class="add-task mt-3"
               :disabled="busy || (!datePending && !newDate) || dirty"
               @click="postpone"
             >
-              保存延期状态
+              {{datePending?'确认延期 · 新日期待定':'确认改期至 '+newDate}}
             </button>
           </section>
           <label class="field"
